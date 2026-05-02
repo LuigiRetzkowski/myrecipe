@@ -1,0 +1,94 @@
+// Nutrition analysis via Claude — handles any language, any ingredient format
+import Anthropic from '@anthropic-ai/sdk'
+
+let anthropicClient: Anthropic | null = null
+function getAnthropic() {
+  if (!anthropicClient) anthropicClient = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! })
+  return anthropicClient
+}
+
+export interface NutritionResult {
+  foodName: string
+  caloriesTotal: number
+  proteinG: number
+  carbsG: number
+  fatG: number
+  fiberG: number
+}
+
+// Returns TOTAL nutrition for the full ingredient amount (not per serving)
+export async function analyzeIngredient(rawInput: string): Promise<NutritionResult | null> {
+  try {
+    const msg = await getAnthropic().messages.create({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 400,
+      messages: [{
+        role: 'user',
+        content: `Calculate total calories and macros for the given ingredient amount. Use realistic per-100g (or per-unit) reference values and scale to the amount given.
+
+Sanity bounds — most foods fall in these ranges per 100g:
+- Vegetables: 15-90 kcal
+- Fruits: 30-90 kcal
+- Cooked grains/pasta/rice: 100-160 kcal
+- Bread/flatbread: 240-320 kcal
+- Lean meat/poultry/fish raw: 100-200 kcal
+- Fatty meat/sausage: 250-400 kcal
+- Cheese: 250-400 kcal
+- Nuts: 550-700 kcal
+- Pure fats/oils: 800-900 kcal
+- Tomato paste: 80-90 kcal
+
+Per-piece weight defaults when quantity is given as Stück / piece / pcs (no grams stated):
+- Egg: 50g
+- Onion (Zwiebel): 110g — small ~80g, large ~150g
+- Garlic clove (Knoblauchzehe): 4g
+- Apple/orange/medium fruit: 150g
+- Potato (medium): 150g
+- Carrot (medium): 60g
+- Tomato (medium): 120g
+- Bell pepper (Paprika): 150g
+- Sausage / Bratwurst / Mettwurst (single piece): 120g
+- Frankfurter / hot dog: 50g
+- Slice of bread: 30g
+- Slice of cheese: 25g
+
+Can / Dose defaults:
+- Any "Dose" (regardless of size descriptor): 400g
+
+Rules:
+- For spices/herbs/salt with no quantity: assume 1 tsp or pinch (~1-3 kcal), NOT 100g
+- If quantity is "Stück" / "piece" without weight: use the per-piece defaults above
+- For compound foods (X mit Y / X with Y): estimate from the primary named component (X) (e.g. "Bohnen mit Suppengrün" → use beans), do NOT return 0
+- ONLY return calories: 0 if the input is genuinely unparseable (random text, no food identifiable)
+- ALWAYS sanity-check: if your per-100g rate exceeds 900, you've made a mistake — recalculate
+
+Ingredient: "${rawInput}"
+
+Think step-by-step: (1) identify food, (2) determine total grams (apply per-piece weights if pieces given), (3) per-100g calories, (4) total = (grams/100) × per-100g.
+
+Return ONLY this JSON on the final line:
+{"foodName":"clean English name","calories":number,"proteinG":number,"carbsG":number,"fatG":number,"fiberG":number}`,
+      }],
+    })
+
+    const text = msg.content[0].type === 'text' ? msg.content[0].text.trim() : ''
+    // Match the LAST JSON object in the response (after any reasoning)
+    const matches = text.match(/\{[^{}]*"calories"[^{}]*\}/g)
+    if (!matches || matches.length === 0) return null
+    const jsonText = matches[matches.length - 1]
+
+    const data = JSON.parse(jsonText)
+    if (!data.calories && !data.proteinG) return null
+
+    return {
+      foodName: data.foodName ?? rawInput,
+      caloriesTotal: Math.round(data.calories * 10) / 10,
+      proteinG: Math.round(data.proteinG * 10) / 10,
+      carbsG: Math.round(data.carbsG * 10) / 10,
+      fatG: Math.round(data.fatG * 10) / 10,
+      fiberG: Math.round((data.fiberG ?? 0) * 10) / 10,
+    }
+  } catch {
+    return null
+  }
+}

@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String    @id // matches Supabase auth user UUID
+  email          String    @unique
+  displayName    String?
+  avatarUrl      String?
+  preferredUnits    String    @default("metric") // "metric" | "imperial"
+  preferredLanguage String    @default("en")     // "en" | "de"
+  importLanguage    String    @default("original") // "original" | "profile"
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  recipes        Recipe[]
+
+  @@map("users")
+}
+
+model Recipe {
+  id           String       @id @default(uuid())
+  userId       String
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String
+  description  String?
+  photoUrl     String?
+  photoPath    String?      // Supabase storage path for deletion
+  servings     Int          @default(1)
+  prepTimeMins Int?
+  cookTimeMins Int?
+  difficulty   String?      // "easy" | "medium" | "hard"
+  instructions String?      // markdown
+  sourceUrl    String?      // link to original recipe (YouTube, blog, etc.)
+  sourceType   String?      // "youtube" | "tiktok" | "website" | "book" | "ai_import" | "manual"
+  aiImportRaw  String?      // original pasted content from AI import
+  isPublic     Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  ingredients  Ingredient[]
+  recipeTags   RecipeTag[]
+  photos       RecipePhoto[]
+
+  @@index([userId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("recipes")
+}
+
+model Ingredient {
+  id                 String    @id @default(uuid())
+  recipeId           String
+  recipe             Recipe    @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  sortOrder          Int       @default(0)
+  rawInput           String    // "2 tbsp olive oil" — what user typed
+  foodName           String?   // resolved: "Olive oil"
+  quantityG          Float?    // stored in grams (metric)
+  quantityMl         Float?    // stored in ml for liquids
+  unit               String?   // original unit for display
+  caloriesPerServing Float?    // per recipe serving (total / servings)
+  proteinG           Float?
+  carbsG             Float?
+  fatG               Float?
+  fiberG             Float?
+  nutritionFetchedAt DateTime?
+  edamamFoodId       String?
+
+  @@index([recipeId])
+  @@map("ingredients")
+}
+
+model RecipePhoto {
+  id        String   @id @default(uuid())
+  recipeId  String
+  recipe    Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  url       String
+  path      String   // Supabase storage path for deletion
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([recipeId])
+  @@map("recipe_photos")
+}
+
+model Tag {
+  id         String      @id @default(uuid())
+  name       String      @unique
+  isPreset   Boolean     @default(false)
+  recipeTags RecipeTag[]
+
+  @@map("tags")
+}
+
+model RecipeTag {
+  recipeId String
+  tagId    String
+  recipe   Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  tag      Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([recipeId, tagId])
+  @@index([tagId])
+  @@map("recipe_tags")
+}

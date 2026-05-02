@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- Terracotta background -->
+  <rect width="32" height="32" rx="8" fill="#C2410C"/>
+
+  <!-- Fork: 3 tines + handle -->
+  <line x1="10" y1="14" x2="10" y2="26" stroke="white" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="7.5" y1="6" x2="7.5" y2="11" stroke="white" stroke-width="2" stroke-linecap="round"/>
+  <line x1="10"  y1="6" x2="10"  y2="11" stroke="white" stroke-width="2" stroke-linecap="round"/>
+  <line x1="12.5" y1="6" x2="12.5" y2="11" stroke="white" stroke-width="2" stroke-linecap="round"/>
+  <path d="M7.5 11 Q10 14.5 12.5 11" stroke="white" stroke-width="2" fill="none" stroke-linecap="round"/>
+
+  <!-- Knife: blade + handle -->
+  <line x1="22" y1="6" x2="22" y2="26" stroke="white" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M22 6 C25 8 25.5 11 22 14" stroke="white" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
