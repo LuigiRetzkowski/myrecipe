@@ -10,14 +10,19 @@ datasource db {
 model User {
   id             String    @id // matches Supabase auth user UUID
   email          String    @unique
-  displayName    String?
-  avatarUrl      String?
+  displayName    String?   @unique // public handle, must be unique when set
   preferredUnits    String    @default("metric") // "metric" | "imperial"
-  preferredLanguage String    @default("en")     // "en" | "de"
+  preferredLanguage String    @default("de")     // "en" | "de"
   importLanguage    String    @default("original") // "original" | "profile"
+  shoppingGroupBy   String    @default("ingredient") // "ingredient" | "recipe"
+  showCustomTags    Boolean   @default(true)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   recipes        Recipe[]
+  shoppingItems  ShoppingListItem[]
+  ratings        Rating[]
+  comments       Comment[]
+  savedRecipes   SavedRecipe[]
 
   @@map("users")
 }
@@ -37,13 +42,17 @@ model Recipe {
   instructions String?      // markdown
   sourceUrl    String?      // link to original recipe (YouTube, blog, etc.)
   sourceType   String?      // "youtube" | "tiktok" | "website" | "book" | "ai_import" | "manual"
-  aiImportRaw  String?      // original pasted content from AI import
-  isPublic     Boolean      @default(false)
+  isPublic     Boolean      @default(true) // public by default; flip to false for private
+  ratingAvg    Float?       // denormalized average across all Rating rows
+  ratingCount  Int          @default(0)
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
   ingredients  Ingredient[]
   recipeTags   RecipeTag[]
   photos       RecipePhoto[]
+  ratings      Rating[]
+  comments     Comment[]
+  savedBy      SavedRecipe[]
 
   @@index([userId])
   @@index([userId, createdAt(sort: Desc)])
@@ -56,17 +65,11 @@ model Ingredient {
   recipe             Recipe    @relation(fields: [recipeId], references: [id], onDelete: Cascade)
   sortOrder          Int       @default(0)
   rawInput           String    // "2 tbsp olive oil" — what user typed
-  foodName           String?   // resolved: "Olive oil"
-  quantityG          Float?    // stored in grams (metric)
-  quantityMl         Float?    // stored in ml for liquids
   unit               String?   // original unit for display
   caloriesPerServing Float?    // per recipe serving (total / servings)
   proteinG           Float?
   carbsG             Float?
   fatG               Float?
-  fiberG             Float?
-  nutritionFetchedAt DateTime?
-  edamamFoodId       String?
 
   @@index([recipeId])
   @@map("ingredients")
@@ -94,6 +97,58 @@ model Tag {
   @@map("tags")
 }
 
+// Bookmark — links a user to a recipe they don't own, so it shows up under
+// their "Meine Rezepte" filter without duplicating data. Editing a saved
+// recipe forks to a new owned Recipe via the /fork endpoint.
+model SavedRecipe {
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipeId String
+  recipe   Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  savedAt  DateTime @default(now())
+
+  @@id([userId, recipeId])
+  @@index([userId, savedAt(sort: Desc)])
+  @@index([recipeId])
+  @@map("saved_recipes")
+}
+
+// Free-text comment from any logged-in user on any recipe they can see.
+// Anyone may delete their OWN comments; recipe owners may also moderate
+// (delete any comment on their own recipe). No threading, no reactions —
+// flat list ordered by createdAt asc.
+model Comment {
+  id        String   @id @default(uuid())
+  recipeId  String
+  recipe    Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([recipeId, createdAt])
+  @@map("comments")
+}
+
+// One rating per (recipe, user). Aggregates (avg / count) are denormalized
+// onto Recipe and recomputed whenever a Rating row is inserted/updated/deleted
+// — saves N+1 queries when rendering library lists with many recipes.
+model Rating {
+  id        String   @id @default(uuid())
+  recipeId  String
+  recipe    Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  value     Int                    // 1..5
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([recipeId, userId])
+  @@index([recipeId])
+  @@map("ratings")
+}
+
 model RecipeTag {
   recipeId String
   tagId    String
@@ -103,4 +158,27 @@ model RecipeTag {
   @@id([recipeId, tagId])
   @@index([tagId])
   @@map("recipe_tags")
+}
+
+// One row per ingredient on a user's shopping list. Items are grouped into
+// "batches" (one batch = one click of "Add recipe to shopping list"), so the
+// same recipe added twice creates two batches and the items appear twice.
+model ShoppingListItem {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  batchId     String                  // groups items added together
+  recipeId    String?                 // null if the source recipe was later deleted
+  recipeTitle String                  // snapshot of title at add-time
+  rawInput    String
+  foodName    String?                 // normalized name for grouping (e.g. "Tomate")
+  category    String?                 // shopping category snapshot
+  quantity    Float?
+  unit        String?
+  checked     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, batchId])
+  @@map("shopping_list_items")
 }

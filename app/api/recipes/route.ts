@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { prisma } from '@/lib/prisma'
+import { deleteAllRecipesForUser } from '@/lib/recipeDelete'
 import { z } from 'zod'
 
 const CreateRecipeSchema = z.object({
@@ -13,7 +14,7 @@ const CreateRecipeSchema = z.object({
   instructions: z.string().optional().nullable(),
   sourceUrl: z.string().url().optional().nullable(),
   sourceType: z.string().optional().nullable(),
-  aiImportRaw: z.string().optional().nullable(),
+  isPublic: z.boolean().optional(),
   tags: z.array(z.string()).optional().default([]),
 })
 
@@ -91,4 +92,15 @@ export async function POST(request: NextRequest) {
   })
 
   return NextResponse.json(recipe, { status: 201 })
+}
+
+// Bulk delete: removes every recipe owned by the current user, plus all
+// associated Supabase Storage files. Cascade removes ingredients/photos/tags.
+export async function DELETE() {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const result = await deleteAllRecipesForUser(supabase, user.id)
+  return NextResponse.json(result)
 }

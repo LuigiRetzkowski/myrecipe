@@ -2,32 +2,158 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ─────────────────────────────────────────────────────────────────
+   PALETTE A — Fresh Grass (active)
+   Lively green that's clearly green but not neon. Warm cream base,
+   restrained macro colors so the accent does the work.
+   ───────────────────────────────────────────────────────────────── */
 :root {
-  --bg-base: #FAFAF8;
-  --bg-surface: #F4F1ED;
-  --bg-elevated: #FFFFFF;
-  --border: #E8E2D9;
-  --border-strong: #C9C0B4;
-  --text-primary: #1C1917;
-  --text-secondary: #78716C;
-  --text-muted: #A8A29E;
-  --accent: #C2410C;
-  --accent-hover: #9A3412;
-  --accent-subtle: #FEF0E7;
-  --success: #16A34A;
-  --error: #DC2626;
-  --macro-calories: #F97316;
-  --macro-protein: #3B82F6;
-  --macro-carbs: #EAB308;
-  --macro-fat: #10B981;
+  --bg-base: #FBFAF6;       /* near-white with the lightest warm undertone */
+  --bg-surface: #F2EFE6;    /* one step warmer for filter chips, secondary cards */
+  --bg-elevated: #FFFFFF;   /* pure white for cards so they pop off the base */
+  --border: #E5E0D2;
+  --border-strong: #BFB7A0;
+  --text-primary: #1C2620;
+  --text-secondary: #556356;
+  --text-muted: #8E9087;
+  --accent: #3F8A4C;          /* fresh grass — vibrant but grown-up */
+  --accent-hover: #2E6B39;
+  --accent-subtle: #DEEEDE;
+  --secondary: #B8552E;        /* terracotta — warm counter */
+  --success: #3F8A4C;
+  --error: #B5413C;
+  --macro-calories: #C2622E;   /* warm rust */
+  --macro-protein: #4A6FA5;    /* dusty blue */
+  --macro-carbs: #C9A227;      /* mustard */
+  --macro-fat: #6B8E5A;        /* sage */
 }
+
+/* ─────────────────────────────────────────────────────────────────
+   PALETTE B — Deep Forest (alt — uncomment to test)
+   Bolder, more saturated. Stronger contrast.
+   ───────────────────────────────────────────────────────────────── */
+/*
+:root {
+  --bg-base: #F4F1E8;
+  --bg-surface: #E8E2D0;
+  --bg-elevated: #FFFFFF;
+  --border: #D6CFBC;
+  --border-strong: #A89F87;
+  --text-primary: #14241A;
+  --text-secondary: #4A5A4D;
+  --text-muted: #8A8C7F;
+  --accent: #1F4D3A;
+  --accent-hover: #133225;
+  --accent-subtle: #DCE8DD;
+  --secondary: #C2410C;
+  --success: #2F6B3A;
+  --error: #B5413C;
+  --macro-calories: #C2410C;
+  --macro-protein: #4A6FA5;
+  --macro-carbs: #B89020;
+  --macro-fat: #4F7A48;
+}
+*/
+
+/* ─────────────────────────────────────────────────────────────────
+   PALETTE C — Herb & Linen (alt — uncomment to test)
+   Softer, more pastel sage. Closer to current cream feel.
+   ───────────────────────────────────────────────────────────────── */
+/*
+:root {
+  --bg-base: #FAF7EE;
+  --bg-surface: #F1ECDD;
+  --bg-elevated: #FFFFFF;
+  --border: #E5DEC8;
+  --border-strong: #C4BBA0;
+  --text-primary: #2A2F23;
+  --text-secondary: #6B7263;
+  --text-muted: #A8A89C;
+  --accent: #5C7C50;
+  --accent-hover: #44603B;
+  --accent-subtle: #E8EFE0;
+  --secondary: #D08B5B;
+  --success: #5C7C50;
+  --error: #C25450;
+  --macro-calories: #D08B5B;
+  --macro-protein: #6B8AB0;
+  --macro-carbs: #D4B048;
+  --macro-fat: #7FA66E;
+}
+*/
 
 body {
   background-color: var(--bg-base);
   color: var(--text-primary);
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans), Inter, system-ui, -apple-system, sans-serif;
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* Display (serif) — for headings, title cards, anywhere we want personality */
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+  letter-spacing: -0.005em;
+}
+
+/* Hand-drawn-feel divider — used between sections to break up the grid look.
+   The herb-green leaf in the middle ties to the brand accent. */
+.divider-leaf {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--accent);
+  margin: 1.75rem 0;
+}
+.divider-leaf::before,
+.divider-leaf::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--border-strong), transparent);
+}
+.divider-leaf__label {
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Slightly irregular card corners — looks less generated than uniform rounded-2xl */
+.card-organic {
+  border-radius: 18px 22px 18px 24px;
+}
+
+/* Print: strip out the app shell and layout chrome so the recipe alone fits
+   the page. Buttons, nav, action menus — all gone. Text rendered black on
+   white regardless of theme. */
+@media print {
+  nav,
+  [data-no-print] {
+    display: none !important;
+  }
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+  a {
+    color: black !important;
+    text-decoration: underline;
+  }
+  .card-organic {
+    border-radius: 4px !important;
+    border-color: #ccc !important;
+    background: white !important;
+  }
+  /* Avoid breaking sections across pages */
+  section, ul, ol {
+    break-inside: avoid;
+  }
 }

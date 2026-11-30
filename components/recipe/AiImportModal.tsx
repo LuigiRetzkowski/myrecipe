@@ -77,13 +77,13 @@ export default function AiImportModal({ onImport, onClose }: AiImportModalProps)
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-      <div className="w-full max-w-2xl rounded-2xl border shadow-xl" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border)' }}>
+      <div className="w-full max-w-2xl card-organic border shadow-xl" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border)' }}>
 
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b" style={{ borderColor: 'var(--border)' }}>
           <div className="flex items-center gap-2">
             <Sparkles size={18} style={{ color: 'var(--accent)' }} />
-            <h2 className="font-semibold" style={{ color: 'var(--text-primary)' }}>{t('importWithAiTitle')}</h2>
+            <h2 className="font-display text-xl font-semibold" style={{ color: 'var(--text-primary)' }}>{t('importWithAiTitle')}</h2>
           </div>
           <button onClick={onClose} style={{ color: 'var(--text-muted)' }}>
             <X size={18} />

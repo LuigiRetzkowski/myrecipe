@@ -10,10 +10,10 @@ interface LanguageContextValue {
 }
 
 const LanguageContext = createContext<LanguageContextValue>({
-  lang: 'en',
+  lang: 'de',
   setLang: () => {},
   t: (key) => {
-    const val = translations.en[key]
+    const val = translations.de[key]
     return typeof val === 'string' ? val : String(val)
   },
 })

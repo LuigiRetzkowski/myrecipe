@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { Sparkles } from 'lucide-react'
 import IngredientInput, { type IngredientRow } from '@/components/recipe/IngredientInput'
@@ -25,14 +25,27 @@ export default function NewRecipePage() {
   const [sourceUrl, setSourceUrl] = useState('')
   const [sourceType, setSourceType] = useState('')
   const [instructions, setInstructions] = useState('')
+  const [isPublic, setIsPublic] = useState(true)
   const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [customTag, setCustomTag] = useState('')
   const [ingredients, setIngredients] = useState<IngredientRow[]>([])
   const [photoFiles, setPhotoFiles] = useState<Array<{ file: File; preview: string }>>([])
 
-  const [aiImportRaw, setAiImportRaw] = useState<string | undefined>()
+  const [importedFromAi, setImportedFromAi] = useState(false)
   const [importedIngredients, setImportedIngredients] = useState<ImportedRecipeDraft['ingredients']>([])
   const [ingredientKey, setIngredientKey] = useState(0)
+  const [customTags, setCustomTags] = useState<string[]>([])
+  const [showCustomTags, setShowCustomTags] = useState(true)
+
+  useEffect(() => {
+    Promise.all([
+      fetch('/api/user').then((r) => r.ok ? r.json() : null),
+      fetch('/api/tags/custom').then((r) => r.ok ? r.json() : []),
+    ]).then(([dbUser, tags]) => {
+      if (dbUser) setShowCustomTags(dbUser.showCustomTags ?? true)
+      setCustomTags(Array.isArray(tags) ? tags : [])
+    })
+  }, [])
 
   const handleIngredientsChange = useCallback((rows: IngredientRow[]) => {
     setIngredients(rows)
@@ -69,7 +82,7 @@ export default function NewRecipePage() {
     setSourceUrl(draft.sourceUrl ?? '')
     setInstructions(draft.instructions ?? '')
     setSelectedTags(draft.tags ?? [])
-    setAiImportRaw(JSON.stringify(draft))
+    setImportedFromAi(true)
     setImportedIngredients(draft.ingredients ?? [])
     setIngredientKey(k => k + 1) // force IngredientInput to remount with new ingredients
   }
@@ -92,7 +105,6 @@ export default function NewRecipePage() {
     proteinG: r.protein != null ? Math.round((r.protein / servings) * 10) / 10 : null,
     carbsG: r.carbs != null ? Math.round((r.carbs / servings) * 10) / 10 : null,
     fatG: r.fat != null ? Math.round((r.fat / servings) * 10) / 10 : null,
-    fiberG: null,
   }))
 
   async function handleSubmit(e?: React.FormEvent | React.MouseEvent) {
@@ -113,9 +125,9 @@ export default function NewRecipePage() {
           cookTimeMins: cookTimeMins ? parseInt(cookTimeMins) : null,
           difficulty: difficulty || null,
           sourceUrl: sourceUrl || null,
-          sourceType: sourceType || (aiImportRaw ? 'ai_import' : 'manual'),
-          aiImportRaw: aiImportRaw ?? null,
+          sourceType: sourceType || (importedFromAi ? 'ai_import' : 'manual'),
           instructions: instructions || null,
+          isPublic,
           tags: selectedTags,
         }),
       })
@@ -161,7 +173,7 @@ export default function NewRecipePage() {
 
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>{t('newRecipeTitle')}</h1>
+          <h1 className="font-display text-3xl font-semibold tracking-tight" style={{ color: 'var(--text-primary)' }}>{t('newRecipeTitle')}</h1>
           <button
             type="button"
             onClick={() => setShowAiModal(true)}
@@ -175,7 +187,7 @@ export default function NewRecipePage() {
         <div onKeyDown={(e) => { if (e.key === 'Enter' && !(e.target instanceof HTMLTextAreaElement)) e.preventDefault() }} className="space-y-8">
           {/* Basics */}
           <section className="space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>{t('basics')}</h2>
+            <h2 className="font-display text-xl font-semibold" style={{ color: 'var(--text-secondary)' }}>{t('basics')}</h2>
 
             <div>
               <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>{t('title')} *</label>
@@ -194,7 +206,7 @@ export default function NewRecipePage() {
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                rows={2}
+                rows={4}
                 placeholder={t('shortDescPlaceholder')}
                 className="w-full px-3 py-2.5 rounded-lg border text-sm outline-none resize-none"
                 style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
@@ -246,7 +258,7 @@ export default function NewRecipePage() {
 
           {/* Details */}
           <section className="space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>{t('details')}</h2>
+            <h2 className="font-display text-xl font-semibold" style={{ color: 'var(--text-secondary)' }}>{t('details')}</h2>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -327,6 +339,30 @@ export default function NewRecipePage() {
               </div>
             </div>
 
+            {/* Visibility */}
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex-1">
+                <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>{t('visibility')}</p>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{t('visibilityDesc')}</p>
+              </div>
+              <div className="flex rounded-lg border overflow-hidden text-sm shrink-0" style={{ borderColor: 'var(--border-strong)' }}>
+                {[true, false].map((v) => (
+                  <button
+                    key={String(v)}
+                    type="button"
+                    onClick={() => setIsPublic(v)}
+                    className="px-4 py-1.5 font-medium transition-colors whitespace-nowrap"
+                    style={{
+                      backgroundColor: isPublic === v ? 'var(--accent)' : 'var(--bg-elevated)',
+                      color: isPublic === v ? 'white' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {v ? t('public') : t('private')}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Tags */}
             <div>
               <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>{t('tags')}</label>
@@ -347,11 +383,39 @@ export default function NewRecipePage() {
                   </button>
                 ))}
               </div>
-              {/* Custom tags display */}
-              {selectedTags.filter(t => !PRESET_TAGS.includes(t as typeof PRESET_TAGS[number])).length > 0 && (
+
+              {showCustomTags && customTags.length > 0 && (
+                <>
+                  <p className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>{t('customTagsLabel')}</p>
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    {customTags.map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => toggleTag(tag)}
+                        className="px-3 py-1 rounded-full text-xs font-medium transition-colors"
+                        style={{
+                          backgroundColor: selectedTags.includes(tag) ? 'var(--accent)' : 'var(--bg-surface)',
+                          color: selectedTags.includes(tag) ? 'white' : 'var(--text-secondary)',
+                          border: `1px solid ${selectedTags.includes(tag) ? 'var(--accent)' : 'var(--border)'}`,
+                        }}
+                      >
+                        {tag.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {/* Newly-typed custom tags this session that aren't yet in customTags */}
+              {selectedTags
+                .filter(t => !PRESET_TAGS.includes(t as typeof PRESET_TAGS[number]))
+                .filter(t => !(showCustomTags && customTags.includes(t)))
+                .length > 0 && (
                 <div className="flex flex-wrap gap-2 mb-2">
                   {selectedTags
                     .filter(t => !PRESET_TAGS.includes(t as typeof PRESET_TAGS[number]))
+                    .filter(t => !(showCustomTags && customTags.includes(t)))
                     .map(t => (
                       <span
                         key={t}
@@ -392,7 +456,7 @@ export default function NewRecipePage() {
 
           {/* Ingredients */}
           <section className="space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>{t('ingredients')}</h2>
+            <h2 className="font-display text-xl font-semibold" style={{ color: 'var(--text-secondary)' }}>{t('ingredients')}</h2>
             <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
               {t('typeInNaturalLanguage')}
             </p>
@@ -421,7 +485,7 @@ export default function NewRecipePage() {
 
           {/* Instructions */}
           <section className="space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>{t('instructions')}</h2>
+            <h2 className="font-display text-xl font-semibold" style={{ color: 'var(--text-secondary)' }}>{t('instructions')}</h2>
             <textarea
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}

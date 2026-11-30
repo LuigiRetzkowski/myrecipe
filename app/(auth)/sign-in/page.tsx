@@ -30,8 +30,8 @@ export default function SignInPage() {
   }
 
   return (
-    <div className="rounded-2xl p-8 shadow-sm border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border)' }}>
-      <h2 className="text-xl font-semibold mb-6" style={{ color: 'var(--text-primary)' }}>Sign in</h2>
+    <div className="card-organic p-8 shadow-sm border" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border)' }}>
+      <h2 className="font-display text-3xl font-semibold tracking-tight mb-6" style={{ color: 'var(--text-primary)' }}>Sign in</h2>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>

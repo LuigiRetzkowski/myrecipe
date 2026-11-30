@@ -2,3 +2,4 @@ icons für ingredients, aber kostet viel leistung bzw credits von datenbank?
 Einkaufsliste generieren
 Aus videobeschreibung rezept machen
 Woche planen mit zutaten zum kochen
+rezepte für alle accounts verfügbar privat/public

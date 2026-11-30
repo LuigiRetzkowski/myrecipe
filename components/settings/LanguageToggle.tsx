@@ -28,14 +28,14 @@ export default function LanguageToggle({ current }: { current: Lang }) {
 
   return (
     <div className="flex rounded-lg border overflow-hidden text-sm" style={{ borderColor: 'var(--border-strong)' }}>
-      {(['en', 'de'] as const).map((v) => (
+      {(['de', 'en'] as const).map((v) => (
         <button
           key={v}
           onClick={() => toggle(v)}
           disabled={saving}
           className="px-4 py-1.5 font-medium transition-colors disabled:opacity-50"
           style={{
-            backgroundColor: lang === v ? 'var(--accent)' : 'var(--bg-elevated)',
+            backgroundColor: lang === v ? 'var(--accent)' : 'var(--bg-surface)',
             color: lang === v ? 'white' : 'var(--text-secondary)',
           }}
         >

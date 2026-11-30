@@ -12,12 +12,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!user) redirect('/sign-in')
 
   const dbUser = await prisma.user.findUnique({ where: { id: user.id } })
-  const lang = ((dbUser as any)?.preferredLanguage ?? 'en') as Lang
+  const lang = (dbUser?.preferredLanguage ?? 'de') as Lang
 
   return (
     <LanguageProvider initial={lang}>
       <div className="min-h-screen" style={{ backgroundColor: 'var(--bg-base)' }}>
-        <NavBar userId={user.id} email={user.email ?? ''} />
+        <NavBar email={user.email ?? ''} />
         <main className="max-w-6xl mx-auto px-4 py-8">
           {children}
         </main>

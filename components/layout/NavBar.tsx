@@ -3,11 +3,11 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { Plus, BookOpen, User, LogOut } from 'lucide-react'
+import { Plus, BookOpen, User, LogOut, ShoppingCart } from 'lucide-react'
 import { useState } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 
-export default function NavBar({ userId, email }: { userId: string; email: string }) {
+export default function NavBar({ email }: { email: string }) {
   const router = useRouter()
   const [menuOpen, setMenuOpen] = useState(false)
   const { t } = useLanguage()
@@ -27,13 +27,23 @@ export default function NavBar({ userId, email }: { userId: string; email: strin
       <div className="max-w-6xl mx-auto h-14 flex items-center justify-between">
         <Link
           href="/library"
-          className="text-lg font-bold"
+          className="font-display text-2xl font-semibold tracking-tight"
           style={{ color: 'var(--accent)' }}
         >
           MyRecipe
         </Link>
 
         <div className="flex items-center gap-2">
+          <Link
+            href="/shopping-list"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors"
+            style={{ borderColor: 'var(--border-strong)', color: 'var(--text-secondary)' }}
+            title={t('shoppingList')}
+          >
+            <ShoppingCart size={16} />
+            <span className="hidden sm:inline">{t('shoppingList')}</span>
+          </Link>
+
           <Link
             href="/recipes/new"
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-white transition-colors"

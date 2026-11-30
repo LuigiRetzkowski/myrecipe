@@ -14,7 +14,15 @@ type RecipeWithDetails = Recipe & {
   photos: Array<{ id: string; url: string; path: string; sortOrder: number }>
 }
 
-export default function EditRecipeForm({ recipe }: { recipe: RecipeWithDetails }) {
+export default function EditRecipeForm({
+  recipe,
+  customTags = [],
+  showCustomTags = true,
+}: {
+  recipe: RecipeWithDetails
+  customTags?: string[]
+  showCustomTags?: boolean
+}) {
   const router = useRouter()
   const { t } = useLanguage()
   const [saving, setSaving] = useState(false)
@@ -28,6 +36,7 @@ export default function EditRecipeForm({ recipe }: { recipe: RecipeWithDetails }
   const [sourceUrl, setSourceUrl] = useState(recipe.sourceUrl ?? '')
   const [sourceType, setSourceType] = useState(recipe.sourceType ?? '')
   const [instructions, setInstructions] = useState(recipe.instructions ?? '')
+  const [isPublic, setIsPublic] = useState(recipe.isPublic)
   const [selectedTags, setSelectedTags] = useState<string[]>(
     recipe.recipeTags.map((rt) => rt.tag.name)
   )
@@ -62,7 +71,6 @@ export default function EditRecipeForm({ recipe }: { recipe: RecipeWithDetails }
     proteinG: r.protein != null ? Math.round((r.protein / servings) * 10) / 10 : null,
     carbsG: r.carbs != null ? Math.round((r.carbs / servings) * 10) / 10 : null,
     fatG: r.fat != null ? Math.round((r.fat / servings) * 10) / 10 : null,
-    fiberG: null,
   }))
 
   async function handleSubmit(e?: React.FormEvent | React.MouseEvent) {
@@ -85,6 +93,7 @@ export default function EditRecipeForm({ recipe }: { recipe: RecipeWithDetails }
           sourceUrl: sourceUrl || null,
           sourceType: sourceType || null,
           instructions: instructions || null,
+          isPublic,
           tags: selectedTags,
         }),
       })
@@ -126,7 +135,7 @@ export default function EditRecipeForm({ recipe }: { recipe: RecipeWithDetails }
   return (
     <div className="max-w-2xl mx-auto">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>{t('editRecipeTitle')}</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-tight" style={{ color: 'var(--text-primary)' }}>{t('editRecipeTitle')}</h1>
         <button
           type="button"
           onClick={() => router.push(`/recipes/${recipe.id}`)}
@@ -140,7 +149,7 @@ export default function EditRecipeForm({ recipe }: { recipe: RecipeWithDetails }
       <div onKeyDown={(e) => { if (e.key === 'Enter' && !(e.target instanceof HTMLTextAreaElement)) e.preventDefault() }} className="space-y-8">
         {/* Basics */}
         <section className="space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>{t('basics')}</h2>
+          <h2 className="font-display text-xl font-semibold" style={{ color: 'var(--text-secondary)' }}>{t('basics')}</h2>
 
           <div>
             <label className="block text-sm font-medium mb-1.5" style={{ color: 'var(--text-secondary)' }}>{t('title')} *</label>
@@ -158,7 +167,7 @@ export default function EditRecipeForm({ recipe }: { recipe: RecipeWithDetails }
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              rows={2}
+              rows={4}
               className="w-full px-3 py-2.5 rounded-lg border text-sm outline-none resize-none"
               style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
             />
@@ -218,7 +227,7 @@ export default function EditRecipeForm({ recipe }: { recipe: RecipeWithDetails }
 
         {/* Details */}
         <section className="space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>{t('details')}</h2>
+          <h2 className="font-display text-xl font-semibold" style={{ color: 'var(--text-secondary)' }}>{t('details')}</h2>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -298,6 +307,30 @@ export default function EditRecipeForm({ recipe }: { recipe: RecipeWithDetails }
             </div>
           </div>
 
+          {/* Visibility */}
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex-1">
+              <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>{t('visibility')}</p>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{t('visibilityDesc')}</p>
+            </div>
+            <div className="flex rounded-lg border overflow-hidden text-sm shrink-0" style={{ borderColor: 'var(--border-strong)' }}>
+              {[true, false].map((v) => (
+                <button
+                  key={String(v)}
+                  type="button"
+                  onClick={() => setIsPublic(v)}
+                  className="px-4 py-1.5 font-medium transition-colors whitespace-nowrap"
+                  style={{
+                    backgroundColor: isPublic === v ? 'var(--accent)' : 'var(--bg-elevated)',
+                    color: isPublic === v ? 'white' : 'var(--text-secondary)',
+                  }}
+                >
+                  {v ? t('public') : t('private')}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Tags */}
           <div>
             <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-secondary)' }}>{t('tags')}</label>
@@ -318,10 +351,38 @@ export default function EditRecipeForm({ recipe }: { recipe: RecipeWithDetails }
                 </button>
               ))}
             </div>
-            {selectedTags.filter((t) => !PRESET_TAGS.includes(t as typeof PRESET_TAGS[number])).length > 0 && (
+
+            {showCustomTags && customTags.length > 0 && (
+              <>
+                <p className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>{t('customTagsLabel')}</p>
+                <div className="flex flex-wrap gap-2 mb-3">
+                  {customTags.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => toggleTag(tag)}
+                      className="px-3 py-1 rounded-full text-xs font-medium transition-colors"
+                      style={{
+                        backgroundColor: selectedTags.includes(tag) ? 'var(--accent)' : 'var(--bg-surface)',
+                        color: selectedTags.includes(tag) ? 'white' : 'var(--text-secondary)',
+                        border: `1px solid ${selectedTags.includes(tag) ? 'var(--accent)' : 'var(--border)'}`,
+                      }}
+                    >
+                      {tag.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {selectedTags
+              .filter((t) => !PRESET_TAGS.includes(t as typeof PRESET_TAGS[number]))
+              .filter((t) => !(showCustomTags && customTags.includes(t)))
+              .length > 0 && (
               <div className="flex flex-wrap gap-2 mb-2">
                 {selectedTags
                   .filter((t) => !PRESET_TAGS.includes(t as typeof PRESET_TAGS[number]))
+                  .filter((t) => !(showCustomTags && customTags.includes(t)))
                   .map((t) => (
                     <span key={t} className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium" style={{ backgroundColor: 'var(--accent)', color: 'white' }}>
                       {t.toUpperCase()}
@@ -348,7 +409,7 @@ export default function EditRecipeForm({ recipe }: { recipe: RecipeWithDetails }
 
         {/* Ingredients */}
         <section className="space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>{t('ingredients')}</h2>
+          <h2 className="font-display text-xl font-semibold" style={{ color: 'var(--text-secondary)' }}>{t('ingredients')}</h2>
           <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
             {t('macrosNote')}
           </p>
@@ -358,7 +419,6 @@ export default function EditRecipeForm({ recipe }: { recipe: RecipeWithDetails }
             initialIngredients={recipe.ingredients.map((ing) => ({
               dbId: ing.id,
               rawInput: ing.rawInput,
-              foodName: ing.foodName,
               quantity: null,
               unit: ing.unit,
               // Pass DB per-serving values as-is — IngredientInput converts to total internally
@@ -375,7 +435,7 @@ export default function EditRecipeForm({ recipe }: { recipe: RecipeWithDetails }
 
         {/* Instructions */}
         <section className="space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>{t('instructions')}</h2>
+          <h2 className="font-display text-xl font-semibold" style={{ color: 'var(--text-secondary)' }}>{t('instructions')}</h2>
           <textarea
             value={instructions}
             onChange={(e) => setInstructions(e.target.value)}

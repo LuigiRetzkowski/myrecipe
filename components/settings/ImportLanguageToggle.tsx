@@ -30,7 +30,7 @@ export default function ImportLanguageToggle({ current }: { current: ImportLang 
           disabled={saving}
           className="px-3 py-1.5 font-medium transition-colors disabled:opacity-50 whitespace-nowrap"
           style={{
-            backgroundColor: value === v ? 'var(--accent)' : 'var(--bg-elevated)',
+            backgroundColor: value === v ? 'var(--accent)' : 'var(--bg-surface)',
             color: value === v ? 'white' : 'var(--text-secondary)',
           }}
         >

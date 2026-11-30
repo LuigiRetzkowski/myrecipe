@@ -43,27 +43,57 @@ export function pluralizeUnit(unit: string, quantity: number): string {
   return UNIT_PLURAL[unit] ?? UNIT_PLURAL[UNIT_SINGULAR[unit.toLowerCase()] ?? ''] ?? unit
 }
 
-// If user typed quantity at the END (e.g. "Saure Sahne 300g"), move it to the front
-// so the rest of the pipeline (splitIngredient, display badges) treats it uniformly.
-const TRAILING_QTY = /^(.+?)[\s,]+([\d\.,½¼¾⅓⅔⅛]+\s*(?:g|kg|ml|l|oz|lb|lbs|tbsp|tsp|cup|cups|cl|dl|EL|TL|Gramm|Stück|Prise|Prisen|Scheibe|Scheiben|Dose|Dosen|Packung|Packungen|Zehe|Zehen|Bund|Bünde|Glas|Gläser|Becher|Flasche|Flaschen|Tube|Tuben|Blatt|Blätter|can|cans|piece|pieces|slice|slices|clove|cloves)\.?)\s*$/i
-const LEADING_QTY = /^[\d\s\/\.,½¼¾⅓⅔⅛]/
-export function normalizeIngredientInput(raw: string): string {
-  const trimmed = raw.trim()
-  if (LEADING_QTY.test(trimmed)) return trimmed
-  const m = trimmed.match(TRAILING_QTY)
-  if (!m) return trimmed
-  return `${m[2].trim()} ${m[1].trim()}`
+// Strips trailing nutrition annotations from an ingredient line, e.g.
+// "Kidneybohnen, 249,9 Kcal" → "Kidneybohnen". Some recipe sources list
+// per-ingredient calories inline; the AI imports preserve them in rawInput
+// and they leak into the displayed name once foodName is cleared on save.
+const TRAILING_NUTRITION = /[\s,\-–—(]+\d+(?:[.,]\d+)?\s*(?:kcal|kal|kalorien|calories|cal)\b\.?\)?\s*$/i
+export function stripTrailingNutrition(text: string): string {
+  let prev = text
+  let next = prev.replace(TRAILING_NUTRITION, '').trim()
+  while (next !== prev) {
+    prev = next
+    next = prev.replace(TRAILING_NUTRITION, '').trim()
+  }
+  return next
+}
+
+// Parses the leading "<number> [<unit>]" of a free-text ingredient line into
+// { value, unit }. Handles German comma decimals ("250,5 g") and basic
+// fractions ("1/2 EL"). Returns null when no leading number is found.
+export function parseQuantityToken(input: string): { value: number; unit: string | null } | null {
+  if (!input) return null
+  const m = input.trim().match(/^([\d]+(?:[.,]\d+)?(?:\s*\/\s*\d+)?)\s*([a-zA-ZäöüÄÖÜß]+)?(?=\s|$)/)
+  if (!m) return null
+  let value: number
+  if (m[1].includes('/')) {
+    const [a, b] = m[1].split('/').map((s) => parseFloat(s.trim().replace(',', '.')))
+    if (!a || !b) return null
+    value = a / b
+  } else {
+    value = parseFloat(m[1].replace(',', '.'))
+  }
+  if (isNaN(value)) return null
+  return { value, unit: m[2] ?? null }
+}
+
+// True when the line starts with a number or fraction ("200 g Mehl", "½ Zitrone",
+// "2-3 Tomaten"). Lines without one ("Oliven (geschnitten)", "etwas Öl") carry no
+// usable amount, so the app lists them without nutrition instead of guessing one.
+export function hasLeadingQuantity(rawInput: string): boolean {
+  return /^\s*[\d½¼¾⅓⅔⅛]/.test(rawInput)
 }
 
 // Splits "2 tbsp olive oil" → { quantity: "2 tbsp", name: "olive oil" }
 export function splitIngredient(rawInput: string, foodName?: string | null): { quantity: string; name: string } {
-  const match = rawInput.match(/^([\d\s\/\.\,½¼¾⅓⅔⅛]+(?:\s*(?:g|kg|ml|l|oz|lb|lbs|tbsp|tsp|cup|cups|cl|dl|EL|TL|Gramm|Stück|Prise|Prisen|Scheibe|Scheiben|Dose|Dosen|Packung|Packungen|Zehe|Zehen|Bund|Bünde|Glas|Gläser|Becher|Flasche|Flaschen|Tube|Tuben|Blatt|Blätter|can|cans|piece|pieces|slice|slices|handful|pinch|bunch|clove|cloves|large|medium|small|x)\.?)?)\s+/i)
+  const cleaned = stripTrailingNutrition(rawInput)
+  const match = cleaned.match(/^([\d\s\/\.\,½¼¾⅓⅔⅛]+(?:\s*(?:g|kg|ml|l|oz|lb|lbs|tbsp|tsp|cup|cups|cl|dl|EL|TL|Gramm|Stück|Prise|Prisen|Scheibe|Scheiben|Dose|Dosen|Packung|Packungen|Zehe|Zehen|Bund|Bünde|Glas|Gläser|Becher|Flasche|Flaschen|Tube|Tuben|Blatt|Blätter|can|cans|piece|pieces|slice|slices|handful|pinch|bunch|clove|cloves|large|medium|small|x)\.?)?)\s+/i)
   if (match) {
     const quantity = match[1].trim()
-    const name = foodName ?? rawInput.slice(match[0].length).trim()
+    const name = foodName ?? cleaned.slice(match[0].length).trim()
     return { quantity, name }
   }
-  return { quantity: '', name: foodName ?? rawInput }
+  return { quantity: '', name: foodName ?? cleaned }
 }
 
 const SPICE_WORDS = new Set([
@@ -105,7 +135,6 @@ export function sumMacros(ingredients: Array<{
   proteinG?: number | null
   carbsG?: number | null
   fatG?: number | null
-  fiberG?: number | null
 }>, servings: number) {
   const perServing = ingredients.reduce(
     (acc, ing) => ({
@@ -113,9 +142,8 @@ export function sumMacros(ingredients: Array<{
       protein: acc.protein + (ing.proteinG ?? 0),
       carbs: acc.carbs + (ing.carbsG ?? 0),
       fat: acc.fat + (ing.fatG ?? 0),
-      fiber: acc.fiber + (ing.fiberG ?? 0),
     }),
-    { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 }
+    { calories: 0, protein: 0, carbs: 0, fat: 0 }
   )
 
   return {
@@ -124,14 +152,12 @@ export function sumMacros(ingredients: Array<{
       protein: Math.round(perServing.protein * 10) / 10,
       carbs: Math.round(perServing.carbs * 10) / 10,
       fat: Math.round(perServing.fat * 10) / 10,
-      fiber: Math.round(perServing.fiber * 10) / 10,
     },
     total: {
       calories: Math.round(perServing.calories * servings * 10) / 10,
       protein: Math.round(perServing.protein * servings * 10) / 10,
       carbs: Math.round(perServing.carbs * servings * 10) / 10,
       fat: Math.round(perServing.fat * servings * 10) / 10,
-      fiber: Math.round(perServing.fiber * servings * 10) / 10,
     },
   }
 }

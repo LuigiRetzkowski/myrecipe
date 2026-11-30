@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { Trash2, AlertCircle, Pencil, Check, Plus, Loader } from 'lucide-react'
-import { splitIngredient, isSpice, pluralizeUnit, normalizeIngredientInput } from '@/lib/utils'
+import { splitIngredient, isSpice, pluralizeUnit, hasLeadingQuantity } from '@/lib/utils'
 import { useLanguage } from '@/context/LanguageContext'
 
 interface IngredientRow {
@@ -53,17 +53,28 @@ function buildQuantityLabel(quantity?: number | null, unit?: string | null): str
   return parts.join(' ')
 }
 
+// A row only gets a nutrition lookup when it names a real amount. Spices are
+// skipped (negligible kcal), and so are lines without any quantity — the
+// estimator would otherwise silently assume ~100 g and report kcal for an
+// amount the user never entered.
+function needsNutrition(rawInput: string, name?: string | null, quantityGiven = hasLeadingQuantity(rawInput)): boolean {
+  return quantityGiven && !isSpice(rawInput, name)
+}
+
 export default function IngredientInput({ servings, onChange, initialIngredients }: IngredientInputProps) {
   const { t } = useLanguage()
   const [rows, setRows] = useState<IngredientRow[]>(() => {
     if (initialIngredients?.length) {
       return initialIngredients.map((ing) => {
-        const hasCalories = ing.caloriesPerServing != null
         const { quantity: parsedQty, name: parsedName } = splitIngredient(ing.rawInput, ing.foodName)
         // If DB unit is missing, try to recover it from the parsed quantity string
         const recoveredUnit = ing.unit ?? (parsedQty?.match(/[a-zA-ZäöüÄÖÜß]+/)?.[0] ?? null)
         const quantityLabel = buildQuantityLabel(ing.quantity, recoveredUnit)
-        const spice = isSpice(ing.rawInput, ing.foodName)
+        const quantityGiven = ing.quantity != null || hasLeadingQuantity(ing.rawInput)
+        const needs = needsNutrition(ing.rawInput, ing.foodName, quantityGiven)
+        // Stored kcal on a row without an amount came from an earlier guess — drop
+        // them so the form shows what the server will keep on save.
+        const hasCalories = needs && ing.caloriesPerServing != null
         // Prefer parsedQty (has number+unit from rawInput) unless only bare unit from buildQuantityLabel
         const parsedIsOnlyNumber = !parsedQty || /^[\d\s\/\.,½¼¾⅓⅔⅛]+$/.test(parsedQty.trim())
         return {
@@ -74,11 +85,13 @@ export default function IngredientInput({ servings, onChange, initialIngredients
           nameLabel: ing.foodName ?? parsedName,
           unit: recoveredUnit,
           // DB stores per-serving; convert back to total so the form always works with totals
-          calories: ing.caloriesPerServing != null ? ing.caloriesPerServing * servings : undefined,
-          protein: ing.proteinG != null ? ing.proteinG * servings : undefined,
-          carbs: ing.carbsG != null ? ing.carbsG * servings : undefined,
-          fat: ing.fatG != null ? ing.fatG * servings : undefined,
-          status: (hasCalories || spice) ? 'success' : 'loading',
+          calories: hasCalories && ing.caloriesPerServing != null ? ing.caloriesPerServing * servings : undefined,
+          protein: hasCalories && ing.proteinG != null ? ing.proteinG * servings : undefined,
+          carbs: hasCalories && ing.carbsG != null ? ing.carbsG * servings : undefined,
+          fat: hasCalories && ing.fatG != null ? ing.fatG * servings : undefined,
+          // Rows already in the DB are never re-fetched (see effect below), so one
+          // that still lacks kcal is shown as "no macros" instead of spinning forever.
+          status: (hasCalories || !needs) ? 'success' : ing.dbId ? 'error' : 'loading',
         }
       })
     }
@@ -141,13 +154,13 @@ export default function IngredientInput({ servings, onChange, initialIngredients
     if (!trimmed) return
     const id = crypto.randomUUID()
     const { quantity, name } = splitIngredient(trimmed)
-    const spice = isSpice(trimmed, name || undefined)
+    const needs = needsNutrition(trimmed, name || undefined)
     setRows((prev) => [
       ...prev,
-      { id, rawInput: trimmed, quantityLabel: quantity || undefined, nameLabel: name || undefined, status: spice ? 'success' : 'loading' },
+      { id, rawInput: trimmed, quantityLabel: quantity || undefined, nameLabel: name || undefined, status: needs ? 'loading' : 'success' },
     ])
     setDraft('')
-    if (!spice) fetchNutrition(id, trimmed)
+    if (needs) fetchNutrition(id, trimmed)
     inputRef.current?.focus()
   }
 
@@ -163,15 +176,15 @@ export default function IngredientInput({ servings, onChange, initialIngredients
     const trimmed = newValue.trim()
     if (!trimmed) { removeRow(id); return }
     const { quantity, name } = splitIngredient(trimmed)
-    const spice = isSpice(trimmed, name || undefined)
+    const needs = needsNutrition(trimmed, name || undefined)
     setRows((prev) =>
       prev.map((r) =>
         r.id === id
-          ? { ...r, rawInput: trimmed, quantityLabel: quantity || undefined, nameLabel: name || undefined, status: spice ? 'success' : 'loading', calories: undefined }
+          ? { ...r, rawInput: trimmed, quantityLabel: quantity || undefined, nameLabel: name || undefined, status: needs ? 'loading' : 'success', calories: undefined, protein: undefined, carbs: undefined, fat: undefined }
           : r
       )
     )
-    if (!spice) fetchNutrition(id, trimmed)
+    if (needs) fetchNutrition(id, trimmed)
   }
 
   return (
@@ -219,7 +232,7 @@ export default function IngredientInput({ servings, onChange, initialIngredients
                   onCommit={(v) => commitEdit(row.id, v)}
                   onCancel={() =>
                     setRows((prev) =>
-                      prev.map((r) => r.id === row.id ? { ...r, status: r.calories != null ? 'success' : 'error' } : r)
+                      prev.map((r) => r.id === row.id ? { ...r, status: (r.calories != null || !needsNutrition(r.rawInput, r.nameLabel)) ? 'success' : 'error' } : r)
                     )
                   }
                 />
@@ -282,13 +295,15 @@ export default function IngredientInput({ servings, onChange, initialIngredients
                   {displayName}
                 </span>
 
-                {/* Col 3: kcal */}
-                <span
-                  className="shrink-0 text-xs font-semibold px-2 py-1 rounded-lg"
-                  style={{ backgroundColor: '#F9731618', color: 'var(--macro-calories)' }}
-                >
-                  {row.calories != null ? `${Math.round(row.calories)} kcal` : '—'}
-                </span>
+                {/* Col 3: kcal — omitted for spices and for rows without an amount */}
+                {row.calories != null && (
+                  <span
+                    className="shrink-0 text-xs font-semibold px-2 py-1 rounded-lg"
+                    style={{ backgroundColor: '#F9731618', color: 'var(--macro-calories)' }}
+                  >
+                    {Math.round(row.calories)} kcal
+                  </span>
+                )}
 
                 {/* Hover actions */}
                 <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">

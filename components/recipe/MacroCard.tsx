@@ -6,7 +6,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import type { Ingredient } from '@/types'
 
 interface MacroCardProps {
-  ingredients: Pick<Ingredient, 'caloriesPerServing' | 'proteinG' | 'carbsG' | 'fatG' | 'fiberG'>[]
+  ingredients: Pick<Ingredient, 'caloriesPerServing' | 'proteinG' | 'carbsG' | 'fatG'>[]
   servings: number
   adjustedServings?: number
 }
@@ -26,9 +26,9 @@ export default function MacroCard({ ingredients, servings, adjustedServings }: M
   ]
 
   return (
-    <div className="rounded-xl border p-4" style={{ backgroundColor: 'var(--accent-subtle)', borderColor: 'var(--border)' }}>
+    <div className="card-organic border p-5" style={{ backgroundColor: 'var(--accent-subtle)', borderColor: 'var(--border)' }}>
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{t('nutrition')}</h3>
+        <h3 className="font-display text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>{t('nutrition')}</h3>
         <div className="flex rounded-lg border overflow-hidden text-xs" style={{ borderColor: 'var(--border-strong)' }}>
           {(['per-serving', 'total'] as const).map((v) => (
             <button
@@ -49,17 +49,12 @@ export default function MacroCard({ ingredients, servings, adjustedServings }: M
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {macros.map((m) => (
           <div key={m.label} className="text-center">
-            <p className="text-xl font-bold" style={{ color: m.color }}>{m.value}</p>
+            <p className="font-display text-2xl font-semibold tracking-tight" style={{ color: m.color }}>{m.value}</p>
             <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>{m.label}</p>
           </div>
         ))}
       </div>
 
-      {data.fiber > 0 && (
-        <p className="text-xs mt-3 text-center" style={{ color: 'var(--text-muted)' }}>
-          {t('fiber')}: {formatMacro(data.fiber)}
-        </p>
-      )}
     </div>
   )
 }

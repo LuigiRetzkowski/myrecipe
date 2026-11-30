@@ -26,7 +26,7 @@ export default function UnitToggle({ current }: { current: 'metric' | 'imperial'
           disabled={saving}
           className="px-4 py-1.5 font-medium transition-colors capitalize disabled:opacity-50"
           style={{
-            backgroundColor: units === v ? 'var(--accent)' : 'var(--bg-elevated)',
+            backgroundColor: units === v ? 'var(--accent)' : 'var(--bg-surface)',
             color: units === v ? 'white' : 'var(--text-secondary)',
           }}
         >

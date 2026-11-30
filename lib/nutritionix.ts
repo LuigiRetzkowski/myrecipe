@@ -13,7 +13,6 @@ export interface NutritionResult {
   proteinG: number
   carbsG: number
   fatG: number
-  fiberG: number
 }
 
 // Returns TOTAL nutrition for the full ingredient amount (not per serving)
@@ -21,7 +20,10 @@ export async function analyzeIngredient(rawInput: string): Promise<NutritionResu
   try {
     const msg = await getAnthropic().messages.create({
       model: 'claude-sonnet-4-6',
-      max_tokens: 400,
+      // The model reasons step-by-step before the JSON line. Lines with
+      // alternatives ("Parmesan oder Käse light") took ~400 tokens of reasoning
+      // and got cut off before the JSON, which surfaced as "no macros".
+      max_tokens: 1024,
       messages: [{
         role: 'user',
         content: `Calculate total calories and macros for the given ingredient amount. Use realistic per-100g (or per-unit) reference values and scale to the amount given.
@@ -57,6 +59,7 @@ Can / Dose defaults:
 
 Rules:
 - For spices/herbs/salt with no quantity: assume 1 tsp or pinch (~1-3 kcal), NOT 100g
+- If NO amount is given at all for anything other than a spice/herb/salt (e.g. "Oliven (geschnitten)"): do NOT assume an amount — return calories 0 and all macros 0
 - If quantity is "Stück" / "piece" without weight: use the per-piece defaults above
 - For compound foods (X mit Y / X with Y): estimate from the primary named component (X) (e.g. "Bohnen mit Suppengrün" → use beans), do NOT return 0
 - ONLY return calories: 0 if the input is genuinely unparseable (random text, no food identifiable)
@@ -64,20 +67,34 @@ Rules:
 
 Ingredient: "${rawInput}"
 
-Think step-by-step: (1) identify food, (2) determine total grams (apply per-piece weights if pieces given), (3) per-100g calories, (4) total = (grams/100) × per-100g.
+Think step-by-step: (1) identify food, (2) determine total grams (apply per-piece weights if pieces given), (3) per-100g calories, (4) total = (grams/100) × per-100g. Keep the reasoning to a few short lines.
 
 Return ONLY this JSON on the final line:
-{"foodName":"clean English name","calories":number,"proteinG":number,"carbsG":number,"fatG":number,"fiberG":number}`,
+{"foodName":"clean English name","calories":number,"proteinG":number,"carbsG":number,"fatG":number}`,
       }],
     })
 
     const text = msg.content[0].type === 'text' ? msg.content[0].text.trim() : ''
+    if (msg.stop_reason === 'max_tokens') {
+      console.warn('analyzeIngredient: output truncated at max_tokens for', rawInput)
+    }
+    return parseNutritionResponse(text, rawInput)
+  } catch {
+    return null
+  }
+}
+
+// Pulls the model's final JSON line out of its reasoning text. Exported so the
+// parsing rules can be unit-tested without calling the API.
+// Returns null when no JSON object is present (e.g. output truncated), when it
+// does not parse, or when the model reported nothing (calories and protein 0 —
+// the "no amount given" case).
+export function parseNutritionResponse(text: string, rawInput: string): NutritionResult | null {
+  try {
     // Match the LAST JSON object in the response (after any reasoning)
     const matches = text.match(/\{[^{}]*"calories"[^{}]*\}/g)
     if (!matches || matches.length === 0) return null
-    const jsonText = matches[matches.length - 1]
-
-    const data = JSON.parse(jsonText)
+    const data = JSON.parse(matches[matches.length - 1])
     if (!data.calories && !data.proteinG) return null
 
     return {
@@ -86,7 +103,6 @@ Return ONLY this JSON on the final line:
       proteinG: Math.round(data.proteinG * 10) / 10,
       carbsG: Math.round(data.carbsG * 10) / 10,
       fatG: Math.round(data.fatG * 10) / 10,
-      fiberG: Math.round((data.fiberG ?? 0) * 10) / 10,
     }
   } catch {
     return null

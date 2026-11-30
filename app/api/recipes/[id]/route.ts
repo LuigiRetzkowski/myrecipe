@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { prisma } from '@/lib/prisma'
+import { deleteRecipeById } from '@/lib/recipeDelete'
 import { z } from 'zod'
 
 const UpdateRecipeSchema = z.object({
@@ -15,6 +16,7 @@ const UpdateRecipeSchema = z.object({
   sourceType: z.string().optional().nullable(),
   photoUrl: z.string().optional().nullable(),
   photoPath: z.string().optional().nullable(),
+  isPublic: z.boolean().optional(),
   tags: z.array(z.string()).optional(),
 })
 
@@ -93,6 +95,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const existing = await getAuthorizedRecipe(id, user.id)
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  await prisma.recipe.delete({ where: { id } })
+  await deleteRecipeById(supabase, id)
   return NextResponse.json({ success: true })
 }
