@@ -20,7 +20,7 @@ export const SaveRecipeInput = z.object({
   notes: z.string().trim().max(3000).optional().describe('Tips or variations shown below the steps'),
   tags: z.array(z.string().trim().min(1).max(40)).max(15).optional().describe('Short tags like "vegetarisch", "pasta", "schnell"'),
   sourceUrl: z.string().url().max(2000).optional().describe('Link to the original recipe, if there is one'),
-  isPublic: z.boolean().default(false).describe('Visible to other app users. Default false (private); only set true if the user asks'),
+  isPublic: z.boolean().default(true).describe('Visible to other app users, like every new recipe in the app. Set false only if the user wants it private'),
 })
 
 export const SearchRecipesInput = z.object({

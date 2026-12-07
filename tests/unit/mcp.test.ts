@@ -54,7 +54,7 @@ describe('mcp server', () => {
     expect(save.required).not.toContain('servings')
   })
 
-  it('saves a recipe for the key owner, private by default', async () => {
+  it('saves a recipe for the key owner, public by default like the app', async () => {
     const prisma = fakePrisma()
     const r = await handleMessage(ctx(prisma), {
       jsonrpc: '2.0', id: 3, method: 'tools/call',
@@ -72,7 +72,7 @@ describe('mcp server', () => {
     expect(r).toMatchObject({ result: { structuredContent: { url: 'https://example.test/recipes/11111111-1111-4111-8111-111111111111' } } })
     const data = prisma.recipe.create.mock.calls[0][0].data as unknown as Record<string, unknown> & { ingredients: { create: { rawInput: string; unit: string | null }[] } }
     expect(data.userId).toBe('user-1')
-    expect(data.isPublic).toBe(false)
+    expect(data.isPublic).toBe(true)
     expect(data.sourceType).toBe('claude_chat')
     expect(data.ingredients.create[0]).toMatchObject({ rawInput: '250 g Mehl', sortOrder: 0 })
     expect(prisma.tag.upsert).toHaveBeenCalledTimes(2)
