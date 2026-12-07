@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { Inter, Lora } from 'next/font/google'
 import './globals.css'
 
@@ -8,6 +8,12 @@ const lora = Lora({ subsets: ['latin'], variable: '--font-display' })
 export const metadata: Metadata = {
   title: 'MyRecipe',
   description: 'You are an adult now. You decide what you eat; and you could eat anything in the world!',
+  appleWebApp: { capable: true, title: 'MyRecipe', statusBarStyle: 'default' },
+  icons: { apple: '/icons/apple-touch-icon.png' },
+}
+
+export const viewport: Viewport = {
+  themeColor: '#3F8A4C',
 }
 
 // Browser wallet extensions (MetaMask, Coinbase Wallet, Phantom, ...) inject
