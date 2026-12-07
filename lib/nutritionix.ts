@@ -1,11 +1,6 @@
 // Nutrition analysis via Claude — handles any language, any ingredient format
 import Anthropic from '@anthropic-ai/sdk'
 
-let anthropicClient: Anthropic | null = null
-function getAnthropic() {
-  if (!anthropicClient) anthropicClient = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! })
-  return anthropicClient
-}
 
 export interface NutritionResult {
   foodName: string
@@ -16,9 +11,9 @@ export interface NutritionResult {
 }
 
 // Returns TOTAL nutrition for the full ingredient amount (not per serving)
-export async function analyzeIngredient(rawInput: string): Promise<NutritionResult | null> {
+export async function analyzeIngredient(rawInput: string, client: Anthropic): Promise<NutritionResult | null> {
   try {
-    const msg = await getAnthropic().messages.create({
+    const msg = await client.messages.create({
       model: 'claude-sonnet-4-6',
       // The model reasons step-by-step before the JSON line. Lines with
       // alternatives ("Parmesan oder Käse light") took ~400 tokens of reasoning

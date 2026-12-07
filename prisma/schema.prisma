@@ -23,6 +23,7 @@ model User {
   ratings        Rating[]
   comments       Comment[]
   savedRecipes   SavedRecipe[]
+  apiKey         UserApiKey?
 
   @@map("users")
 }
@@ -181,4 +182,21 @@ model ShoppingListItem {
   @@index([userId, createdAt(sort: Desc)])
   @@index([userId, batchId])
   @@map("shopping_list_items")
+}
+
+// Per-user Anthropic API key, used for AI import and nutrition analysis.
+// Kept in its own table so that loading a User never pulls the key along.
+// The key is stored AES-256-GCM encrypted (see lib/apiKeyCrypto.ts); only
+// the last 4 characters are kept in clear text so the settings page can
+// show which key is saved.
+model UserApiKey {
+  userId       String   @id
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider     String   @default("anthropic")
+  encryptedKey String
+  keyHint      String   // last 4 characters, for display only
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("user_api_keys")
 }

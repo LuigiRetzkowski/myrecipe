@@ -194,6 +194,21 @@ export const translations = {
     postComment: 'Post comment',
     addingComment: 'Posting…',
     edited: 'edited',
+    // API key
+    apiKeyTitle: 'Claude API key',
+    apiKeyDesc: 'AI import (photos, text) and nutrition values use your own Anthropic API key, so each account pays only for its own usage. The key is stored encrypted and never shown again. Create one at',
+    apiKeyActive: 'Saved key:',
+    apiKeyNone: 'No key saved yet. AI import and nutrition values are off.',
+    apiKeySave: 'Save',
+    apiKeyReplace: 'Replace',
+    apiKeyRemove: 'Remove key',
+    apiKeyChecking: 'Checking…',
+    apiKeySaved: 'Key checked and saved.',
+    apiKeyRemoved: 'Key removed.',
+    apiKeyErrorFormat: 'That does not look like an Anthropic API key (it starts with sk-ant-).',
+    apiKeyErrorRejected: 'Anthropic rejected this key. Check that you copied it completely.',
+    apiKeyErrorCheck: 'Could not check the key right now. Please try again.',
+    apiKeyErrorServer: 'The server is missing API_KEY_ENCRYPTION_SECRET, so keys cannot be stored yet.',
   },
   de: {
     // Nav
@@ -388,6 +403,21 @@ export const translations = {
     postComment: 'Absenden',
     addingComment: 'Wird gesendet…',
     edited: 'bearbeitet',
+    // API key
+    apiKeyTitle: 'Claude-API-Key',
+    apiKeyDesc: 'KI-Import (Fotos, Text) und Nährwerte laufen über deinen eigenen Anthropic-API-Key. So zahlt jedes Konto nur seine eigene Nutzung. Der Key wird verschlüsselt gespeichert und nie wieder angezeigt. Einen Key erstellst du unter',
+    apiKeyActive: 'Gespeicherter Key:',
+    apiKeyNone: 'Noch kein Key hinterlegt. KI-Import und Nährwerte sind aus.',
+    apiKeySave: 'Speichern',
+    apiKeyReplace: 'Ersetzen',
+    apiKeyRemove: 'Key entfernen',
+    apiKeyChecking: 'Wird geprüft…',
+    apiKeySaved: 'Key geprüft und gespeichert.',
+    apiKeyRemoved: 'Key entfernt.',
+    apiKeyErrorFormat: 'Das sieht nicht nach einem Anthropic-API-Key aus (der beginnt mit sk-ant-).',
+    apiKeyErrorRejected: 'Anthropic hat diesen Key abgelehnt. Prüfe, ob du ihn vollständig kopiert hast.',
+    apiKeyErrorCheck: 'Der Key konnte gerade nicht geprüft werden. Bitte versuch es nochmal.',
+    apiKeyErrorServer: 'Auf dem Server fehlt API_KEY_ENCRYPTION_SECRET, deshalb können noch keine Keys gespeichert werden.',
   },
 } satisfies Record<Lang, Record<string, unknown>>
 
