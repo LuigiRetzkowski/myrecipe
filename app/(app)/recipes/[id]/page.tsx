@@ -4,8 +4,7 @@ import { notFound } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
 import { Clock, Users, ExternalLink } from 'lucide-react'
-import MacroCard from '@/components/recipe/MacroCard'
-import { splitIngredient, isSpice, pluralizeUnit } from '@/lib/utils'
+import ScalableIngredients from '@/components/recipe/ScalableIngredients'
 import PhotoGallery from '@/components/recipe/PhotoGallery'
 import RecipeActions from '@/components/recipe/RecipeActions'
 import RecipeRating from '@/components/recipe/RecipeRating'
@@ -179,71 +178,20 @@ export default async function RecipeDetailPage({
         <AddToShoppingListButton recipeId={recipe.id} />
       </div>
 
-      {/* Nutrition */}
-      {recipe.ingredients.some((i) => i.caloriesPerServing != null) && (
-        <div className="mb-6">
-          <MacroCard ingredients={recipe.ingredients} servings={recipe.servings} />
-        </div>
-      )}
-
-      <SectionDivider />
-
-      {/* Ingredients */}
-      <section className="mb-8">
-        <h2 className="font-display text-2xl font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>{t('ingredients')}</h2>
-        <ul className="divide-y" style={{ borderColor: 'var(--border)' }}>
-          {[...recipe.ingredients]
-            .sort((a, b) => {
-              const aSpice = isSpice(a.rawInput)
-              const bSpice = isSpice(b.rawInput)
-              if (aSpice === bSpice) return a.sortOrder - b.sortOrder
-              return aSpice ? 1 : -1
-            })
-            .map((ing) => {
-            const { quantity: parsedQty, name } = splitIngredient(ing.rawInput)
-            // If parsed quantity is a bare number (no unit letters), append the stored unit
-            const isPureNumber = parsedQty && /^[\d\s\/\.,½¼¾⅓⅔⅛]+$/.test(parsedQty.trim())
-            const numericVal = parsedQty ? parseFloat(parsedQty.trim().replace(',', '.')) : 1
-            const displayUnit = ing.unit ? pluralizeUnit(ing.unit, numericVal) : null
-            const rawQuantity = isPureNumber && displayUnit ? `${parsedQty.trim()} ${displayUnit}` : parsedQty
-            // Also pluralize when unit is embedded in parsedQty (e.g. "3 Dose" → "3 Dosen")
-            const quantity = rawQuantity ? rawQuantity.replace(
-              /^([\d\s\/\.,½¼¾⅓⅔⅛]+)\s*([a-zA-ZäöüÄÖÜß]+)(.*)/,
-              (_, num, unit, rest) => `${num.trim()} ${pluralizeUnit(unit, parseFloat(num.trim().replace(',', '.')))}${rest}`
-            ) : rawQuantity
-            return (
-              <li key={ing.id} className="flex items-center gap-3 py-3">
-                {/* Quantity badge */}
-                {quantity ? (
-                  <span
-                    className="shrink-0 min-w-[4rem] text-center text-xs font-semibold px-2 py-1 rounded-lg"
-                    style={{ backgroundColor: 'var(--accent-subtle)', color: 'var(--accent)' }}
-                  >
-                    {quantity}
-                  </span>
-                ) : (
-                  <span className="shrink-0 min-w-[4rem]" />
-                )}
-
-                {/* Ingredient name */}
-                <span className="flex-1 text-sm capitalize" style={{ color: 'var(--text-primary)' }}>
-                  {name}
-                </span>
-
-                {/* kcal badge — total for the full ingredient amount, not per serving */}
-                {ing.caloriesPerServing != null && (
-                  <span
-                    className="shrink-0 text-xs font-medium px-2 py-1 rounded-lg"
-                    style={{ backgroundColor: '#F9731618', color: 'var(--macro-calories)' }}
-                  >
-                    {Math.round(ing.caloriesPerServing * recipe.servings)} kcal
-                  </span>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+      {/* Nutrition + ingredients, with adjustable servings (client-side math only) */}
+      <ScalableIngredients
+        servings={recipe.servings}
+        ingredients={recipe.ingredients.map((i) => ({
+          id: i.id,
+          rawInput: i.rawInput,
+          unit: i.unit,
+          sortOrder: i.sortOrder,
+          caloriesPerServing: i.caloriesPerServing,
+          proteinG: i.proteinG,
+          carbsG: i.carbsG,
+          fatG: i.fatG,
+        }))}
+      />
 
       {recipe.instructions && <SectionDivider />}
 

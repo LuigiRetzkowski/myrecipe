@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { Trash2, AlertCircle, Pencil, Check, Plus, Loader } from 'lucide-react'
+import { Trash2, AlertCircle, Pencil, Check, Plus, Loader, Calculator } from 'lucide-react'
 import { splitIngredient, isSpice, pluralizeUnit, hasLeadingQuantity } from '@/lib/utils'
 import { useLanguage } from '@/context/LanguageContext'
 
@@ -89,9 +89,9 @@ export default function IngredientInput({ servings, onChange, initialIngredients
           protein: hasCalories && ing.proteinG != null ? ing.proteinG * servings : undefined,
           carbs: hasCalories && ing.carbsG != null ? ing.carbsG * servings : undefined,
           fat: hasCalories && ing.fatG != null ? ing.fatG * servings : undefined,
-          // Rows already in the DB are never re-fetched (see effect below), so one
-          // that still lacks kcal is shown as "no macros" instead of spinning forever.
-          status: (hasCalories || !needs) ? 'success' : ing.dbId ? 'error' : 'loading',
+          // Nutrition is only fetched when the user presses "Calculate nutrition",
+          // so a row without kcal simply shows no badge until then.
+          status: 'success',
         }
       })
     }
@@ -100,52 +100,62 @@ export default function IngredientInput({ servings, onChange, initialIngredients
   const [draft, setDraft] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
 
-  // Fetch nutrition only for new ingredients (no dbId = not yet saved to DB)
-  // Never auto-fetch for existing DB ingredients — they already have stored data
-  useEffect(() => {
-    rows.forEach((row) => {
-      if (row.status === 'loading' && !row.dbId) {
-        // Build a clean English query: prefer "quantity unit foodName"
-        const query = row.nameLabel
-          ? `${row.quantityLabel ?? ''} ${row.nameLabel}`.trim()
-          : row.rawInput
-        fetchNutrition(row.id, query)
-      }
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  const [calculating, setCalculating] = useState(false)
+  const [calcError, setCalcError] = useState<string | null>(null)
 
   useEffect(() => {
     onChange(rows)
   }, [rows, onChange])
 
-  async function fetchNutrition(id: string, query: string) {
+  // Rows that name a real amount (spices and amount-less lines are skipped).
+  const nutritionRows = rows.filter((r) => r.status !== 'editing' && needsNutrition(r.rawInput, r.nameLabel))
+  const missingRows = nutritionRows.filter((r) => r.calories == null)
+
+  // One request for the whole list (cheap model, see /api/nutrition/batch).
+  // Calculates the rows that have no values yet; if all have values, it
+  // recalculates everything.
+  async function calculateNutrition() {
+    const targets = missingRows.length > 0 ? missingRows : nutritionRows
+    if (targets.length === 0) return
+    const ids = new Set(targets.map((r) => r.id))
+    const queries = targets.map((r) => r.nameLabel ? `${r.quantityLabel ?? ''} ${r.nameLabel}`.trim() : r.rawInput)
+
+    setCalculating(true)
+    setCalcError(null)
+    setRows((prev) => prev.map((r) => ids.has(r.id) ? { ...r, status: 'loading' } : r))
     try {
-      const res = await fetch('/api/nutrition', {
+      const res = await fetch('/api/nutrition/batch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ingredient: query, servings }),
+        body: JSON.stringify({ ingredients: queries }),
       })
-      if (!res.ok) throw new Error()
-      const data = await res.json()
-      setRows((prev) =>
-        prev.map((r) =>
-          r.id === id
-            ? {
-                ...r,
-                status: 'success',
-                nameLabel: r.nameLabel ?? data.foodName,
-                quantityLabel: r.quantityLabel ?? (splitIngredient(r.rawInput, data.foodName).quantity || undefined),
-                calories: data.caloriesTotal,
-                protein: data.proteinG,
-                carbs: data.carbsG,
-                fat: data.fatG,
-              }
-            : r
-        )
-      )
-    } catch {
-      setRows((prev) => prev.map((r) => r.id === id ? { ...r, status: 'error' } : r))
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error ?? t('nutritionCalcFailed'))
+      const byId = new Map<string, { foodName: string; caloriesTotal: number; proteinG: number; carbsG: number; fatG: number }>()
+      for (const r of data.results ?? []) {
+        const target = targets[r.index]
+        if (target) byId.set(target.id, r)
+      }
+      setRows((prev) => prev.map((r) => {
+        if (!ids.has(r.id)) return r
+        const n = byId.get(r.id)
+        if (!n) return { ...r, status: 'error', calories: undefined, protein: undefined, carbs: undefined, fat: undefined }
+        return {
+          ...r,
+          status: 'success',
+          nameLabel: r.nameLabel ?? n.foodName,
+          quantityLabel: r.quantityLabel ?? (splitIngredient(r.rawInput, n.foodName).quantity || undefined),
+          calories: n.caloriesTotal,
+          protein: n.proteinG,
+          carbs: n.carbsG,
+          fat: n.fatG,
+        }
+      }))
+    } catch (e) {
+      setCalcError(e instanceof Error ? e.message : t('nutritionCalcFailed'))
+      setRows((prev) => prev.map((r) => ids.has(r.id) ? { ...r, status: r.calories != null ? 'success' : 'error' } : r))
+    } finally {
+      setCalculating(false)
     }
   }
 
@@ -154,13 +164,11 @@ export default function IngredientInput({ servings, onChange, initialIngredients
     if (!trimmed) return
     const id = crypto.randomUUID()
     const { quantity, name } = splitIngredient(trimmed)
-    const needs = needsNutrition(trimmed, name || undefined)
     setRows((prev) => [
       ...prev,
-      { id, rawInput: trimmed, quantityLabel: quantity || undefined, nameLabel: name || undefined, status: needs ? 'loading' : 'success' },
+      { id, rawInput: trimmed, quantityLabel: quantity || undefined, nameLabel: name || undefined, status: 'success' },
     ])
     setDraft('')
-    if (needs) fetchNutrition(id, trimmed)
     inputRef.current?.focus()
   }
 
@@ -176,15 +184,13 @@ export default function IngredientInput({ servings, onChange, initialIngredients
     const trimmed = newValue.trim()
     if (!trimmed) { removeRow(id); return }
     const { quantity, name } = splitIngredient(trimmed)
-    const needs = needsNutrition(trimmed, name || undefined)
     setRows((prev) =>
       prev.map((r) =>
         r.id === id
-          ? { ...r, rawInput: trimmed, quantityLabel: quantity || undefined, nameLabel: name || undefined, status: needs ? 'loading' : 'success', calories: undefined, protein: undefined, carbs: undefined, fat: undefined }
+          ? { ...r, rawInput: trimmed, quantityLabel: quantity || undefined, nameLabel: name || undefined, status: 'success', calories: undefined, protein: undefined, carbs: undefined, fat: undefined }
           : r
       )
     )
-    if (needs) fetchNutrition(id, trimmed)
   }
 
   return (
@@ -232,7 +238,7 @@ export default function IngredientInput({ servings, onChange, initialIngredients
                   onCommit={(v) => commitEdit(row.id, v)}
                   onCancel={() =>
                     setRows((prev) =>
-                      prev.map((r) => r.id === row.id ? { ...r, status: (r.calories != null || !needsNutrition(r.rawInput, r.nameLabel)) ? 'success' : 'error' } : r)
+                      prev.map((r) => r.id === row.id ? { ...r, status: 'success' } : r)
                     )
                   }
                 />
@@ -314,6 +320,25 @@ export default function IngredientInput({ servings, onChange, initialIngredients
             )
           })}
         </ul>
+      )}
+
+      {/* ── Nutrition: only on request, one cheap API call for the whole list ── */}
+      {nutritionRows.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={calculateNutrition}
+            disabled={calculating}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors disabled:opacity-50"
+            style={{ borderColor: 'var(--accent)', color: 'var(--accent)', backgroundColor: 'var(--accent-subtle)' }}
+          >
+            {calculating ? <Loader size={14} className="animate-spin" /> : <Calculator size={14} />}
+            {calculating
+              ? t('nutritionCalculating')
+              : missingRows.length > 0 ? t('nutritionCalculate') : t('nutritionRecalculate')}
+          </button>
+          {calcError && <span className="text-xs" style={{ color: 'var(--error, #ef4444)' }}>{calcError}</span>}
+        </div>
       )}
     </div>
   )

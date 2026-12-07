@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseNutritionResponse } from '@/lib/nutritionix'
+import { parseNutritionResponse, parseBatchNutritionResponse } from '@/lib/nutritionix'
 
 // Shape of a real response: a few lines of reasoning, then the JSON line.
 const REASONED = `**Step 1:** 50g stated directly.
@@ -51,5 +51,28 @@ Parmesan or light cheese — I'll use a blend. Parmesan is ~430 kcal/100g, but
   it('falls back to the raw input when foodName is missing', () => {
     const text = '{"calories":90,"proteinG":1,"carbsG":20,"fatG":0.5}'
     expect(parseNutritionResponse(text, '1 Apfel')?.foodName).toBe('1 Apfel')
+  })
+})
+
+
+describe('parseBatchNutritionResponse', () => {
+  const inputs = ['750 g Rinderhack', '2 EL Olivenöl', 'Oliven']
+
+  it('maps entries back to their ingredient index', () => {
+    const text = `1. 750 g beef ≈ 1875 kcal\n<json>[{"i":1,"foodName":"ground beef","calories":1875,"proteinG":150,"carbsG":0,"fatG":140},{"i":2,"foodName":"olive oil","calories":238.66,"proteinG":0,"carbsG":0,"fatG":27}]</json>`
+    const r = parseBatchNutritionResponse(text, inputs)
+    expect(r).toHaveLength(2)
+    expect(r[0]).toMatchObject({ index: 0, foodName: 'ground beef', caloriesTotal: 1875 })
+    expect(r[1]).toMatchObject({ index: 1, caloriesTotal: 238.7 })
+  })
+
+  it('drops zero entries and out-of-range indices', () => {
+    const text = '<json>[{"i":3,"calories":0,"proteinG":0},{"i":9,"calories":100,"proteinG":1}]</json>'
+    expect(parseBatchNutritionResponse(text, inputs)).toEqual([])
+  })
+
+  it('returns nothing without a json block or with broken json', () => {
+    expect(parseBatchNutritionResponse('no data', inputs)).toEqual([])
+    expect(parseBatchNutritionResponse('<json>[{"i":1,</json>', inputs)).toEqual([])
   })
 })
