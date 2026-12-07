@@ -8,7 +8,7 @@ export type RecipeSummary = Pick<
 > & {
   ingredients: Pick<Ingredient, 'caloriesPerServing' | 'proteinG' | 'carbsG' | 'fatG'>[]
   recipeTags: Array<{ tag: Pick<Tag, 'id' | 'name'> }>
-  user?: Pick<User, 'id' | 'displayName' | 'email'>
+  user?: Pick<User, 'id' | 'displayName'>
 }
 
 export interface ImportedRecipeDraft {
@@ -100,5 +100,6 @@ export const SOURCE_TYPE_LABELS: Record<string, string> = {
   website: 'Website',
   book: 'Cookbook',
   ai_import: 'AI Import',
+  claude_chat: 'Claude-Chat',
   manual: 'Manual',
 }

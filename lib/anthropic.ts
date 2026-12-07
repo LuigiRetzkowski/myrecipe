@@ -1,8 +1,34 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { prisma } from '@/lib/prisma'
+import { decryptSecret } from '@/lib/apiKeyCrypto'
 
-export const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY!,
-})
+// Returns an Anthropic client for this user: their own key from the settings
+// page if they saved one, otherwise the server-wide ANTHROPIC_API_KEY if the
+// operator set one. Returns null when neither exists, so callers can tell
+// the user to add a key instead of failing with a cryptic error.
+export async function getAnthropicForUser(userId: string): Promise<Anthropic | null> {
+  const row = await prisma.userApiKey.findUnique({ where: { userId } })
+  if (row) {
+    try {
+      return new Anthropic({ apiKey: decryptSecret(row.encryptedKey) })
+    } catch (err) {
+      console.error('Could not decrypt stored API key for user', userId, err)
+      return null
+    }
+  }
+  const fallback = process.env.ANTHROPIC_API_KEY
+  return fallback ? new Anthropic({ apiKey: fallback }) : null
+}
+
+export const NO_API_KEY_MESSAGE: Record<string, string> = {
+  de: 'Kein Claude-API-Key hinterlegt. Trag deinen Key unter Einstellungen → Claude-API-Key ein.',
+  en: 'No Claude API key saved. Add your key under Settings → Claude API key.',
+}
+
+export const INVALID_API_KEY_MESSAGE: Record<string, string> = {
+  de: 'Dein Claude-API-Key wurde abgelehnt. Prüfe ihn unter Einstellungen → Claude-API-Key.',
+  en: 'Your Claude API key was rejected. Check it under Settings → Claude API key.',
+}
 
 export const RECIPE_IMPORT_PROMPT = `You are a recipe parser. The user will provide text or images of a recipe in any format — JSON, plain text, a scraped webpage, a list of ingredients, a foreign-language recipe, a cookbook page photo, or anything else. Your job is to extract a structured recipe and pass it to the save_recipe tool.
 

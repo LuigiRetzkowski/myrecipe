@@ -25,7 +25,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const comments = await prisma.comment.findMany({
     where: { recipeId },
     orderBy: { createdAt: 'asc' },
-    include: { user: { select: { id: true, displayName: true, email: true } } },
+    include: { user: { select: { id: true, displayName: true } } },
   })
   return NextResponse.json(comments)
 }
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const comment = await prisma.comment.create({
     data: { recipeId, userId: user.id, body: parsed.data.body },
-    include: { user: { select: { id: true, displayName: true, email: true } } },
+    include: { user: { select: { id: true, displayName: true } } },
   })
   return NextResponse.json(comment, { status: 201 })
 }

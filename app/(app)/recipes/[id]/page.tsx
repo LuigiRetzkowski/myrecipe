@@ -4,8 +4,8 @@ import { notFound } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
 import { Clock, Users, ExternalLink } from 'lucide-react'
-import MacroCard from '@/components/recipe/MacroCard'
-import { splitIngredient, isSpice, pluralizeUnit } from '@/lib/utils'
+import ScalableIngredients from '@/components/recipe/ScalableIngredients'
+import RecipeSteps from '@/components/recipe/RecipeSteps'
 import PhotoGallery from '@/components/recipe/PhotoGallery'
 import RecipeActions from '@/components/recipe/RecipeActions'
 import RecipeRating from '@/components/recipe/RecipeRating'
@@ -31,12 +31,12 @@ export default async function RecipeDetailPage({
       ingredients: { orderBy: { sortOrder: 'asc' } },
       recipeTags: { include: { tag: true } },
       photos: { orderBy: { sortOrder: 'asc' } },
-      user: { select: { id: true, displayName: true, email: true } },
+      user: { select: { id: true, displayName: true } },
       ratings: { where: { userId: user!.id }, select: { value: true } },
       savedBy: { where: { userId: user!.id }, select: { userId: true } },
       comments: {
         orderBy: { createdAt: 'asc' },
-        include: { user: { select: { id: true, displayName: true, email: true } } },
+        include: { user: { select: { id: true, displayName: true } } },
       },
     },
   })
@@ -62,9 +62,9 @@ export default async function RecipeDetailPage({
       )}
 
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 mb-4">
-        <div className="flex-1">
-          <h1 className="font-display text-4xl font-semibold tracking-tight leading-tight" style={{ color: 'var(--text-primary)' }}>
+      <div className="flex flex-col-reverse sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4 mb-4">
+        <div className="flex-1 min-w-0">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight leading-tight break-words" style={{ color: 'var(--text-primary)' }}>
             {recipe.title}
           </h1>
           {recipe.description && (
@@ -80,7 +80,7 @@ export default async function RecipeDetailPage({
                     className="hover:underline"
                     style={{ color: 'var(--accent)' }}
                   >
-                    {recipe.user?.displayName ?? recipe.user?.email?.split('@')[0] ?? '—'}
+                    {recipe.user?.displayName ?? '—'}
                   </Link>
                 </>
               )}
@@ -179,71 +179,20 @@ export default async function RecipeDetailPage({
         <AddToShoppingListButton recipeId={recipe.id} />
       </div>
 
-      {/* Nutrition */}
-      {recipe.ingredients.some((i) => i.caloriesPerServing != null) && (
-        <div className="mb-6">
-          <MacroCard ingredients={recipe.ingredients} servings={recipe.servings} />
-        </div>
-      )}
-
-      <SectionDivider />
-
-      {/* Ingredients */}
-      <section className="mb-8">
-        <h2 className="font-display text-2xl font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>{t('ingredients')}</h2>
-        <ul className="divide-y" style={{ borderColor: 'var(--border)' }}>
-          {[...recipe.ingredients]
-            .sort((a, b) => {
-              const aSpice = isSpice(a.rawInput)
-              const bSpice = isSpice(b.rawInput)
-              if (aSpice === bSpice) return a.sortOrder - b.sortOrder
-              return aSpice ? 1 : -1
-            })
-            .map((ing) => {
-            const { quantity: parsedQty, name } = splitIngredient(ing.rawInput)
-            // If parsed quantity is a bare number (no unit letters), append the stored unit
-            const isPureNumber = parsedQty && /^[\d\s\/\.,½¼¾⅓⅔⅛]+$/.test(parsedQty.trim())
-            const numericVal = parsedQty ? parseFloat(parsedQty.trim().replace(',', '.')) : 1
-            const displayUnit = ing.unit ? pluralizeUnit(ing.unit, numericVal) : null
-            const rawQuantity = isPureNumber && displayUnit ? `${parsedQty.trim()} ${displayUnit}` : parsedQty
-            // Also pluralize when unit is embedded in parsedQty (e.g. "3 Dose" → "3 Dosen")
-            const quantity = rawQuantity ? rawQuantity.replace(
-              /^([\d\s\/\.,½¼¾⅓⅔⅛]+)\s*([a-zA-ZäöüÄÖÜß]+)(.*)/,
-              (_, num, unit, rest) => `${num.trim()} ${pluralizeUnit(unit, parseFloat(num.trim().replace(',', '.')))}${rest}`
-            ) : rawQuantity
-            return (
-              <li key={ing.id} className="flex items-center gap-3 py-3">
-                {/* Quantity badge */}
-                {quantity ? (
-                  <span
-                    className="shrink-0 min-w-[4rem] text-center text-xs font-semibold px-2 py-1 rounded-lg"
-                    style={{ backgroundColor: 'var(--accent-subtle)', color: 'var(--accent)' }}
-                  >
-                    {quantity}
-                  </span>
-                ) : (
-                  <span className="shrink-0 min-w-[4rem]" />
-                )}
-
-                {/* Ingredient name */}
-                <span className="flex-1 text-sm capitalize" style={{ color: 'var(--text-primary)' }}>
-                  {name}
-                </span>
-
-                {/* kcal badge — total for the full ingredient amount, not per serving */}
-                {ing.caloriesPerServing != null && (
-                  <span
-                    className="shrink-0 text-xs font-medium px-2 py-1 rounded-lg"
-                    style={{ backgroundColor: '#F9731618', color: 'var(--macro-calories)' }}
-                  >
-                    {Math.round(ing.caloriesPerServing * recipe.servings)} kcal
-                  </span>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+      {/* Nutrition + ingredients, with adjustable servings (client-side math only) */}
+      <ScalableIngredients
+        servings={recipe.servings}
+        ingredients={recipe.ingredients.map((i) => ({
+          id: i.id,
+          rawInput: i.rawInput,
+          unit: i.unit,
+          sortOrder: i.sortOrder,
+          caloriesPerServing: i.caloriesPerServing,
+          proteinG: i.proteinG,
+          carbsG: i.carbsG,
+          fatG: i.fatG,
+        }))}
+      />
 
       {recipe.instructions && <SectionDivider />}
 
@@ -251,9 +200,7 @@ export default async function RecipeDetailPage({
       {recipe.instructions && (
         <section className="mb-8">
           <h2 className="font-display text-2xl font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>{t('instructions')}</h2>
-          <div className="text-sm leading-relaxed whitespace-pre-line" style={{ color: 'var(--text-primary)' }}>
-            {recipe.instructions}
-          </div>
+          <RecipeSteps instructions={recipe.instructions} />
         </section>
       )}
 
@@ -268,7 +215,7 @@ export default async function RecipeDetailPage({
           createdAt: c.createdAt.toISOString(),
           updatedAt: c.updatedAt.toISOString(),
           userId: c.userId,
-          user: { id: c.user.id, displayName: c.user.displayName, email: c.user.email },
+          user: { id: c.user.id, displayName: c.user.displayName },
         }))}
       />
     </div>

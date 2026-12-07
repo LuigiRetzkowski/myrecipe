@@ -20,7 +20,7 @@ export default async function RecipeCard({
     ? recipe.recipeTags
     : recipe.recipeTags.filter(({ tag }) => presetSet.has(tag.name))
   const isOwn = currentUserId != null && recipe.userId === currentUserId
-  const ownerLabel = recipe.user?.displayName ?? recipe.user?.email?.split('@')[0] ?? '—'
+  const ownerLabel = recipe.user?.displayName ?? '—'
   const { perServing } = sumMacros(recipe.ingredients, recipe.servings)
   const totalTime = (recipe.prepTimeMins ?? 0) + (recipe.cookTimeMins ?? 0)
 

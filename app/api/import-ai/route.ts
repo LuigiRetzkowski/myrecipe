@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { prisma } from '@/lib/prisma'
-import { anthropic, RECIPE_IMPORT_PROMPT } from '@/lib/anthropic'
+import { getAnthropicForUser, RECIPE_IMPORT_PROMPT, NO_API_KEY_MESSAGE, INVALID_API_KEY_MESSAGE } from '@/lib/anthropic'
 import { stripTrailingNutrition } from '@/lib/utils'
 import type { ImportedRecipeDraft } from '@/types'
 
@@ -55,6 +55,9 @@ export async function POST(req: NextRequest) {
     if (status === 529 || status === 503) {
       return NextResponse.json({ error: 'Claude is overloaded right now — please try again in a moment.' }, { status: 503 })
     }
+    if (status === 401) {
+      return NextResponse.json({ error: INVALID_API_KEY_MESSAGE.de }, { status: 400 })
+    }
     if (status === 429) {
       return NextResponse.json({ error: 'Rate limit reached — please wait a moment and try again.' }, { status: 429 })
     }
@@ -74,6 +77,14 @@ async function handleImport(req: NextRequest) {
   const importLanguage = dbUser?.importLanguage ?? 'original'
   const preferredLanguage = dbUser?.preferredLanguage ?? 'de'
   const preferredUnits = dbUser?.preferredUnits ?? 'metric'
+
+  const anthropic = await getAnthropicForUser(user.id)
+  if (!anthropic) {
+    return NextResponse.json(
+      { error: NO_API_KEY_MESSAGE[preferredLanguage] ?? NO_API_KEY_MESSAGE.en },
+      { status: 400 }
+    )
+  }
   const LANGUAGE_NAMES: Record<string, string> = { en: 'English', de: 'German' }
   const piece = preferredLanguage === 'de' ? 'Stück' : 'pcs'
   const unitInstruction = preferredUnits === 'metric'

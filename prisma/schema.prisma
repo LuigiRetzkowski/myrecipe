@@ -23,6 +23,8 @@ model User {
   ratings        Rating[]
   comments       Comment[]
   savedRecipes   SavedRecipe[]
+  apiKey         UserApiKey?
+  mcpToken       UserMcpToken?
 
   @@map("users")
 }
@@ -181,4 +183,37 @@ model ShoppingListItem {
   @@index([userId, createdAt(sort: Desc)])
   @@index([userId, batchId])
   @@map("shopping_list_items")
+}
+
+// Per-user Anthropic API key, used for AI import and nutrition analysis.
+// Kept in its own table so that loading a User never pulls the key along.
+// The key is stored AES-256-GCM encrypted (see lib/apiKeyCrypto.ts); only
+// the last 4 characters are kept in clear text so the settings page can
+// show which key is saved.
+model UserApiKey {
+  userId       String   @id
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider     String   @default("anthropic")
+  encryptedKey String
+  keyHint      String   // last 4 characters, for display only
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("user_api_keys")
+}
+
+
+// Personal key for the Claude connector (MCP endpoint at /api/mcp). The user
+// creates it in the settings and pastes it once into claude.ai. Only a
+// SHA-256 hash is stored, so the key itself cannot be read back from the
+// database; creating a new one replaces the old one, deleting the row revokes it.
+model UserMcpToken {
+  userId     String    @id
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  tokenHint  String    // last 4 characters, for display only
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@map("user_mcp_tokens")
 }

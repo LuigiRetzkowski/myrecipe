@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { X, Sparkles, Loader, ImagePlus, FileText } from 'lucide-react'
 import type { ImportedRecipeDraft } from '@/types'
 import { useLanguage } from '@/context/LanguageContext'
+import { shrinkImage } from '@/lib/resizeImage'
 import { translations } from '@/lib/i18n'
 
 interface AiImportModalProps {
@@ -48,7 +49,8 @@ export default function AiImportModal({ onImport, onClose }: AiImportModalProps)
 
       if (mode === 'image' && images.length > 0) {
         const fd = new FormData()
-        images.forEach(({ file }) => fd.append('images', file))
+        const shrunk = await Promise.all(images.slice(0, 8).map(({ file }) => shrinkImage(file)))
+        shrunk.forEach((file) => fd.append('images', file))
         res = await fetch('/api/import-ai', { method: 'POST', body: fd })
       } else {
         if (!raw.trim()) { setLoading(false); return }
@@ -76,8 +78,8 @@ export default function AiImportModal({ onImport, onClose }: AiImportModalProps)
   const importNPages = translations[lang].importNPages as (n: number) => string
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-      <div className="w-full max-w-2xl card-organic border shadow-xl" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border)' }}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/40">
+      <div className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto card-organic border shadow-xl" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border)' }}>
 
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b" style={{ borderColor: 'var(--border)' }}>
@@ -85,8 +87,8 @@ export default function AiImportModal({ onImport, onClose }: AiImportModalProps)
             <Sparkles size={18} style={{ color: 'var(--accent)' }} />
             <h2 className="font-display text-xl font-semibold" style={{ color: 'var(--text-primary)' }}>{t('importWithAiTitle')}</h2>
           </div>
-          <button onClick={onClose} style={{ color: 'var(--text-muted)' }}>
-            <X size={18} />
+          <button onClick={onClose} className="p-2 -m-2" style={{ color: 'var(--text-muted)' }} aria-label="Close">
+            <X size={20} />
           </button>
         </div>
 

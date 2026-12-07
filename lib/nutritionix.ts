@@ -1,11 +1,6 @@
 // Nutrition analysis via Claude — handles any language, any ingredient format
 import Anthropic from '@anthropic-ai/sdk'
 
-let anthropicClient: Anthropic | null = null
-function getAnthropic() {
-  if (!anthropicClient) anthropicClient = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! })
-  return anthropicClient
-}
 
 export interface NutritionResult {
   foodName: string
@@ -15,18 +10,7 @@ export interface NutritionResult {
   fatG: number
 }
 
-// Returns TOTAL nutrition for the full ingredient amount (not per serving)
-export async function analyzeIngredient(rawInput: string): Promise<NutritionResult | null> {
-  try {
-    const msg = await getAnthropic().messages.create({
-      model: 'claude-sonnet-4-6',
-      // The model reasons step-by-step before the JSON line. Lines with
-      // alternatives ("Parmesan oder Käse light") took ~400 tokens of reasoning
-      // and got cut off before the JSON, which surfaced as "no macros".
-      max_tokens: 1024,
-      messages: [{
-        role: 'user',
-        content: `Calculate total calories and macros for the given ingredient amount. Use realistic per-100g (or per-unit) reference values and scale to the amount given.
+const NUTRITION_GUIDE = `Calculate total calories and macros for the given ingredient amount. Use realistic per-100g (or per-unit) reference values and scale to the amount given.
 
 Sanity bounds — most foods fall in these ranges per 100g:
 - Vegetables: 15-90 kcal
@@ -65,7 +49,20 @@ Rules:
 - ONLY return calories: 0 if the input is genuinely unparseable (random text, no food identifiable)
 - ALWAYS sanity-check: if your per-100g rate exceeds 900, you've made a mistake — recalculate
 
-Ingredient: "${rawInput}"
+`
+
+// Returns TOTAL nutrition for the full ingredient amount (not per serving)
+export async function analyzeIngredient(rawInput: string, client: Anthropic): Promise<NutritionResult | null> {
+  try {
+    const msg = await client.messages.create({
+      model: NUTRITION_MODEL,
+      // The model reasons step-by-step before the JSON line. Lines with
+      // alternatives ("Parmesan oder Käse light") took ~400 tokens of reasoning
+      // and got cut off before the JSON, which surfaced as "no macros".
+      max_tokens: 1024,
+      messages: [{
+        role: 'user',
+        content: `${NUTRITION_GUIDE}Ingredient: "${rawInput}"
 
 Think step-by-step: (1) identify food, (2) determine total grams (apply per-piece weights if pieces given), (3) per-100g calories, (4) total = (grams/100) × per-100g. Keep the reasoning to a few short lines.
 
@@ -107,4 +104,70 @@ export function parseNutritionResponse(text: string, rawInput: string): Nutritio
   } catch {
     return null
   }
+}
+
+// Cheap model for nutrition: per-ingredient calorie estimates do not need
+// Sonnet, and Haiku costs about a third as much.
+export const NUTRITION_MODEL = 'claude-haiku-4-5'
+
+export interface BatchNutritionResult extends NutritionResult {
+  index: number
+}
+
+// Estimates nutrition for a whole ingredient list in ONE request instead of
+// one request per ingredient. Returns one entry per ingredient that could be
+// estimated; missing indices mean "no estimate" for that line.
+export async function analyzeIngredients(rawInputs: string[], client: Anthropic): Promise<BatchNutritionResult[]> {
+  if (rawInputs.length === 0) return []
+  const list = rawInputs.map((r, i) => `${i + 1}. ${r}`).join('\n')
+  const msg = await client.messages.create({
+    model: NUTRITION_MODEL,
+    max_tokens: 4096,
+    messages: [{
+      role: 'user',
+      content: `${NUTRITION_GUIDE}Ingredients (each line is one ingredient with its full amount for the whole recipe):
+${list}
+
+For each ingredient, briefly work out total grams and calories (one short line each). Then output the result as a JSON array inside <json></json> tags, one object per ingredient, using the ingredient's number as "i":
+<json>[{"i":1,"foodName":"clean English name","calories":number,"proteinG":number,"carbsG":number,"fatG":number}]</json>`,
+    }],
+  })
+  if (msg.stop_reason === 'max_tokens') {
+    console.warn('analyzeIngredients: output truncated at max_tokens')
+  }
+  const text = msg.content.map((c) => (c.type === 'text' ? c.text : '')).join('')
+  return parseBatchNutritionResponse(text, rawInputs)
+}
+
+// Pulls the <json>[...]</json> block out of the batch response. Exported for
+// unit tests. Entries without calories and protein are dropped (the
+// "no amount given" case), as are indices outside the input list.
+export function parseBatchNutritionResponse(text: string, rawInputs: string[]): BatchNutritionResult[] {
+  const blocks = text.match(/<json>([\s\S]*?)<\/json>/g)
+  if (!blocks) return []
+  let items: unknown
+  try {
+    items = JSON.parse(blocks[blocks.length - 1].replace(/<\/?json>/g, ''))
+  } catch {
+    return []
+  }
+  if (!Array.isArray(items)) return []
+  const results: BatchNutritionResult[] = []
+  for (const item of items as Array<Record<string, unknown>>) {
+    const index = Number(item?.i) - 1
+    if (!Number.isInteger(index) || index < 0 || index >= rawInputs.length) continue
+    const calories = Number(item.calories) || 0
+    const proteinG = Number(item.proteinG) || 0
+    if (!calories && !proteinG) continue
+    const round = (v: unknown) => Math.round((Number(v) || 0) * 10) / 10
+    results.push({
+      index,
+      foodName: typeof item.foodName === 'string' ? item.foodName : rawInputs[index],
+      caloriesTotal: round(calories),
+      proteinG: round(proteinG),
+      carbsG: round(item.carbsG),
+      fatG: round(item.fatG),
+    })
+  }
+  return results
 }

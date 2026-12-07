@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MyRecipe
 
-## Getting Started
+Rezeptsammlung für PC und Handy: Rezepte speichern, per Foto oder Text mit KI importieren, Portionen umrechnen, bewerten, Einkaufsliste.
 
-First, run the development server:
+Stack: Next.js 15, React 19, TypeScript, Tailwind, Prisma, Supabase (Datenbank, Login, Fotos), gehostet auf Vercel.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Lokal starten (Windows / PowerShell)
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. `npm.cmd install`
+2. Datei `.env` im Projektordner anlegen (wird nicht ins Git übernommen):
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=https://<projekt>.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...
+   DATABASE_URL="postgresql://postgres.<projekt>:<passwort>@<region>.pooler.supabase.com:5432/postgres"
+   API_KEY_ENCRYPTION_SECRET=<zufälliger Wert, nie mehr ändern>
+   ```
+   Zufallswert erzeugen: `[Convert]::ToBase64String((1..32 | % { Get-Random -Max 256 }))`
+3. Tabellen anlegen bzw. aktualisieren: `npx.cmd prisma db push`
+4. Starten: `npm.cmd run dev` und http://localhost:3000 öffnen
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Online (Vercel)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Jeder Push auf `main` wird automatisch auf Vercel veröffentlicht. Dort sind dieselben Variablen hinterlegt, nur `DATABASE_URL` nutzt den Transaction Pooler (Port 6543) mit `?pgbouncer=true`.
 
-## Learn More
+## KI-Funktionen
 
-To learn more about Next.js, take a look at the following resources:
+Jeder Nutzer hinterlegt unter **Einstellungen → Claude-API-Key** seinen eigenen Anthropic-Key. Er wird verschlüsselt gespeichert. Rezept-Import nutzt Claude Sonnet, Nährwerte (nur per Button) Claude Haiku in einem Aufruf.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Claude-Connector (Rezepte aus dem Chat speichern)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Die App ist unter `/api/mcp` ein MCP-Server. Jeder Nutzer erzeugt unter **Einstellungen → Claude-Connector** einen persönlichen Schlüssel (`mrk_…`, gespeichert wird nur ein Hash) und fügt ihn in claude.ai als eigenen Connector ein: URL `https://<app>/api/mcp`, Request-Header `authorization` = `Bearer mrk_…`. Werkzeuge: `save_recipe`, `search_recipes`, `get_recipe`. Kein KI-Aufruf auf dem Server, also keine Kosten.
 
-## Deploy on Vercel
+Nach dem Update einmal `npx.cmd prisma db push` ausführen (neue Tabelle `user_mcp_tokens`) und für die Tabelle RLS aktivieren.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Prüfen
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`npm.cmd run check` führt Typecheck, Lint und Tests aus.

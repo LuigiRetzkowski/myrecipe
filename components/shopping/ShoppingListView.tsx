@@ -539,7 +539,7 @@ export default function ShoppingListView({
                       ) : (
                         <button
                           onClick={() => removeMany(memberIds)}
-                          className="shrink-0 p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="shrink-0 p-1.5 rounded-lg [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
                           style={{ color: 'var(--text-muted)' }}
                           aria-label={t('delete')}
                         >
@@ -619,7 +619,7 @@ export default function ShoppingListView({
                       </span>
                       <button
                         onClick={() => removeMany(memberIds)}
-                        className="shrink-0 p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="shrink-0 p-1.5 rounded-lg [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
                         style={{ color: 'var(--text-muted)' }}
                         aria-label={t('delete')}
                       >
