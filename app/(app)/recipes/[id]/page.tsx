@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Clock, Users, ExternalLink } from 'lucide-react'
 import ScalableIngredients from '@/components/recipe/ScalableIngredients'
+import RecipeSteps from '@/components/recipe/RecipeSteps'
 import PhotoGallery from '@/components/recipe/PhotoGallery'
 import RecipeActions from '@/components/recipe/RecipeActions'
 import RecipeRating from '@/components/recipe/RecipeRating'
@@ -199,9 +200,7 @@ export default async function RecipeDetailPage({
       {recipe.instructions && (
         <section className="mb-8">
           <h2 className="font-display text-2xl font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>{t('instructions')}</h2>
-          <div className="text-sm leading-relaxed whitespace-pre-line" style={{ color: 'var(--text-primary)' }}>
-            {recipe.instructions}
-          </div>
+          <RecipeSteps instructions={recipe.instructions} />
         </section>
       )}
 
