@@ -7,6 +7,7 @@ import ShoppingGroupByToggle from '@/components/settings/ShoppingGroupByToggle'
 import ShowCustomTagsToggle from '@/components/settings/ShowCustomTagsToggle'
 import ClearAllRecipesButton from '@/components/settings/ClearAllRecipesButton'
 import ApiKeySettings from '@/components/settings/ApiKeySettings'
+import McpConnectorSettings from '@/components/settings/McpConnectorSettings'
 import type { Lang } from '@/lib/i18n'
 import { serverT } from '@/lib/serverLang'
 
@@ -14,9 +15,11 @@ export default async function SettingsPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  const [dbUser, apiKey] = await Promise.all([
+  const [dbUser, apiKey, mcpToken] = await Promise.all([
     prisma.user.findUnique({ where: { id: user!.id } }),
     prisma.userApiKey.findUnique({ where: { userId: user!.id }, select: { keyHint: true } }),
+    // Fails until `prisma db push` has created the table; show "no key" then.
+    prisma.userMcpToken.findUnique({ where: { userId: user!.id }, select: { tokenHint: true, lastUsedAt: true } }).catch(() => null),
   ])
   const preferredUnits = (dbUser?.preferredUnits ?? 'metric') as 'metric' | 'imperial'
   const preferredLanguage = (dbUser?.preferredLanguage ?? 'de') as Lang
@@ -78,6 +81,16 @@ export default async function SettingsPage() {
       <section className="card-organic border p-5 mt-4" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border)' }}>
         <h2 className="font-display text-lg font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>{t('apiKeyTitle')}</h2>
         <ApiKeySettings initial={{ hasKey: !!apiKey, keyHint: apiKey?.keyHint ?? null }} />
+      </section>
+
+      <section className="card-organic border p-5 mt-4" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border)' }}>
+        <h2 className="font-display text-lg font-semibold mb-2" style={{ color: 'var(--text-secondary)' }}>{t('mcpTitle')}</h2>
+        <McpConnectorSettings
+          initial={{
+            tokenHint: mcpToken?.tokenHint ?? null,
+            lastUsedAt: mcpToken?.lastUsedAt ? mcpToken.lastUsedAt.toISOString() : null,
+          }}
+        />
       </section>
 
       <section className="card-organic border p-5 mt-4" style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border)' }}>

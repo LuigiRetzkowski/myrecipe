@@ -24,6 +24,7 @@ model User {
   comments       Comment[]
   savedRecipes   SavedRecipe[]
   apiKey         UserApiKey?
+  mcpToken       UserMcpToken?
 
   @@map("users")
 }
@@ -199,4 +200,20 @@ model UserApiKey {
   updatedAt    DateTime @updatedAt
 
   @@map("user_api_keys")
+}
+
+
+// Personal key for the Claude connector (MCP endpoint at /api/mcp). The user
+// creates it in the settings and pastes it once into claude.ai. Only a
+// SHA-256 hash is stored, so the key itself cannot be read back from the
+// database; creating a new one replaces the old one, deleting the row revokes it.
+model UserMcpToken {
+  userId     String    @id
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  tokenHint  String    // last 4 characters, for display only
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@map("user_mcp_tokens")
 }

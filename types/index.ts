@@ -100,5 +100,6 @@ export const SOURCE_TYPE_LABELS: Record<string, string> = {
   website: 'Website',
   book: 'Cookbook',
   ai_import: 'AI Import',
+  claude_chat: 'Claude-Chat',
   manual: 'Manual',
 }

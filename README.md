@@ -26,6 +26,12 @@ Jeder Push auf `main` wird automatisch auf Vercel veröffentlicht. Dort sind die
 
 Jeder Nutzer hinterlegt unter **Einstellungen → Claude-API-Key** seinen eigenen Anthropic-Key. Er wird verschlüsselt gespeichert. Rezept-Import nutzt Claude Sonnet, Nährwerte (nur per Button) Claude Haiku in einem Aufruf.
 
+## Claude-Connector (Rezepte aus dem Chat speichern)
+
+Die App ist unter `/api/mcp` ein MCP-Server. Jeder Nutzer erzeugt unter **Einstellungen → Claude-Connector** einen persönlichen Schlüssel (`mrk_…`, gespeichert wird nur ein Hash) und fügt ihn in claude.ai als eigenen Connector ein: URL `https://<app>/api/mcp`, Request-Header `authorization` = `Bearer mrk_…`. Werkzeuge: `save_recipe`, `search_recipes`, `get_recipe`. Kein KI-Aufruf auf dem Server, also keine Kosten.
+
+Nach dem Update einmal `npx.cmd prisma db push` ausführen (neue Tabelle `user_mcp_tokens`) und für die Tabelle RLS aktivieren.
+
 ## Prüfen
 
 `npm.cmd run check` führt Typecheck, Lint und Tests aus.
