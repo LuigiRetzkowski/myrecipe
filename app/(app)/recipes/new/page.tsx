@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Sparkles } from 'lucide-react'
 import IngredientInput, { type IngredientRow } from '@/components/recipe/IngredientInput'
 import AiImportModal from '@/components/recipe/AiImportModal'
+import { uploadRecipePhotos } from '@/lib/resizeImage'
 import MacroCard from '@/components/recipe/MacroCard'
 import { PRESET_TAGS, type ImportedRecipeDraft } from '@/types'
 import { useLanguage } from '@/context/LanguageContext'
@@ -135,9 +136,8 @@ export default function NewRecipePage() {
 
       // 2. Upload photos if provided
       if (photoFiles.length > 0) {
-        const fd = new FormData()
-        photoFiles.forEach(({ file }) => fd.append('files', file))
-        await fetch(`/api/recipes/${recipe.id}/photos`, { method: 'POST', body: fd })
+        const photoError = await uploadRecipePhotos(recipe.id, photoFiles.map(({ file }) => file))
+        if (photoError) console.error('Photo upload:', photoError)
       }
 
       // 3. Save ingredients (bulk)

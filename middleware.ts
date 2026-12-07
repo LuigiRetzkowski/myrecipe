@@ -29,7 +29,7 @@ export async function middleware(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   const { pathname } = request.nextUrl
 
-  if (!user && (pathname.startsWith('/library') || pathname.startsWith('/recipes') || pathname.startsWith('/profile') || pathname.startsWith('/settings'))) {
+  if (!user && (pathname.startsWith('/library') || pathname.startsWith('/recipes') || pathname.startsWith('/profile') || pathname.startsWith('/settings') || pathname.startsWith('/shopping-list') || pathname.startsWith('/design'))) {
     return NextResponse.redirect(new URL('/sign-in', request.url))
   }
 

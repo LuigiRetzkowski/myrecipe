@@ -71,7 +71,7 @@ export default function ScalableIngredients({ ingredients, servings }: { ingredi
               type="button"
               onClick={() => setTarget((n) => Math.max(1, n - 1))}
               disabled={target <= 1}
-              className="p-1.5 rounded-lg border disabled:opacity-40"
+              className="p-2.5 rounded-lg border disabled:opacity-40"
               style={{ borderColor: 'var(--border-strong)', color: 'var(--text-secondary)' }}
               aria-label="−1"
             >
@@ -83,7 +83,7 @@ export default function ScalableIngredients({ ingredients, servings }: { ingredi
             <button
               type="button"
               onClick={() => setTarget((n) => Math.min(99, n + 1))}
-              className="p-1.5 rounded-lg border"
+              className="p-2.5 rounded-lg border"
               style={{ borderColor: 'var(--border-strong)', color: 'var(--text-secondary)' }}
               aria-label="+1"
             >
@@ -93,7 +93,7 @@ export default function ScalableIngredients({ ingredients, servings }: { ingredi
               <button
                 type="button"
                 onClick={() => setTarget(base)}
-                className="p-1.5 rounded-lg"
+                className="p-2.5 rounded-lg"
                 style={{ color: 'var(--text-muted)' }}
                 title={t('resetServings')}
                 aria-label={t('resetServings')}

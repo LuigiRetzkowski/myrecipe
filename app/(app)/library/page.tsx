@@ -20,14 +20,14 @@ export default async function LibraryPage({
   const onlyMine = params.mine === '1'
   const userFilter = params.user ?? null
 
-  // Search matches either the title OR the owner's name/email — so typing
+  // Search matches either the title OR the owner's display name (never the
+  // email, so nobody can probe which addresses have accounts) — so typing
   // someone's username in the search bar surfaces all their recipes.
   const searchClause = params.search
     ? {
         OR: [
           { title: { contains: params.search, mode: 'insensitive' as const } },
           { user: { displayName: { contains: params.search, mode: 'insensitive' as const } } },
-          { user: { email: { contains: params.search, mode: 'insensitive' as const } } },
         ],
       }
     : null
@@ -54,7 +54,7 @@ export default async function LibraryPage({
     include: {
       ingredients: { select: { caloriesPerServing: true, proteinG: true, carbsG: true, fatG: true } },
       recipeTags: { include: { tag: { select: { id: true, name: true } } } },
-      user: { select: { id: true, displayName: true, email: true } },
+      user: { select: { id: true, displayName: true } },
     },
     orderBy: params.sort === 'oldest' ? { createdAt: 'asc' }
       : params.sort === 'title' ? { title: 'asc' }
@@ -74,14 +74,14 @@ export default async function LibraryPage({
     }),
     prisma.user.findUnique({ where: { id: user!.id }, select: { showCustomTags: true } }),
     userFilter
-      ? prisma.user.findUnique({ where: { id: userFilter }, select: { id: true, displayName: true, email: true } })
+      ? prisma.user.findUnique({ where: { id: userFilter }, select: { id: true, displayName: true } })
       : Promise.resolve(null),
   ])
   const showCustomTags = dbUser?.showCustomTags ?? true
   const presetSet = new Set<string>(PRESET_TAGS)
   const visibleTags = showCustomTags ? allTags : allTags.filter((t) => presetSet.has(t.name))
   const filteredUserLabel = filteredUser
-    ? filteredUser.displayName ?? filteredUser.email?.split('@')[0] ?? '—'
+    ? filteredUser.displayName ?? '—'
     : null
 
   return (

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { checkImage } from '@/lib/imageUpload'
 import { prisma } from '@/lib/prisma'
 
 // POST: upload one or more photos for a recipe
@@ -15,17 +16,21 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const formData = await req.formData()
   const files = formData.getAll('files') as File[]
   if (!files.length) return NextResponse.json({ error: 'No files provided' }, { status: 400 })
+  if (files.length > 20) return NextResponse.json({ error: 'Maximal 20 Fotos auf einmal.' }, { status: 400 })
+  const checks = files.map(checkImage)
+  const bad = checks.find((c) => !c.ok)
+  if (bad && !bad.ok) return NextResponse.json({ error: bad.error }, { status: 400 })
 
   const existingCount = await prisma.recipePhoto.count({ where: { recipeId } })
 
   const uploaded = await Promise.all(
     files.map(async (file, i) => {
-      const ext = file.name.split('.').pop()
-      const path = `${user.id}/${recipeId}/${Date.now()}-${i}.${ext}`
+      const check = checks[i] as { ok: true; ext: string; contentType: string }
+      const path = `${user.id}/${recipeId}/${Date.now()}-${i}.${check.ext}`
 
       const { error } = await supabase.storage
         .from('recipe-photos')
-        .upload(path, file, { contentType: file.type, upsert: false })
+        .upload(path, file, { contentType: check.contentType, upsert: false })
 
       if (error) throw new Error(error.message)
 

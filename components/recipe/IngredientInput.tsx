@@ -270,7 +270,7 @@ export default function IngredientInput({ servings, onChange, initialIngredients
                   <span className="text-xs shrink-0 flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
                     <AlertCircle size={11} /> {t('noMacros')}
                   </span>
-                  <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity ml-1">
+                  <div className="flex gap-1 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100 transition-opacity ml-1">
                     <button type="button" onClick={() => startEdit(row.id)} className="p-1.5 rounded-lg" style={{ color: 'var(--text-muted)' }}><Pencil size={12} /></button>
                     <button type="button" onClick={() => removeRow(row.id)} className="p-1.5 rounded-lg" style={{ color: 'var(--text-muted)' }}><Trash2 size={12} /></button>
                   </div>
@@ -312,7 +312,7 @@ export default function IngredientInput({ servings, onChange, initialIngredients
                 )}
 
                 {/* Hover actions */}
-                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex gap-1 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                   <button type="button" onClick={() => startEdit(row.id)} className="p-1.5 rounded-lg" style={{ color: 'var(--text-muted)' }}><Pencil size={12} /></button>
                   <button type="button" onClick={() => removeRow(row.id)} className="p-1.5 rounded-lg" style={{ color: 'var(--text-muted)' }}><Trash2 size={12} /></button>
                 </div>

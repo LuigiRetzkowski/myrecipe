@@ -1,5 +1,6 @@
 'use client'
 
+import { uploadRecipePhotos } from '@/lib/resizeImage'
 import { useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import IngredientInput, { type IngredientRow } from '@/components/recipe/IngredientInput'
@@ -100,9 +101,8 @@ export default function EditRecipeForm({
 
       // 2. Upload any new photos
       if (newPhotoFiles.length > 0) {
-        const fd = new FormData()
-        newPhotoFiles.forEach(({ file }) => fd.append('files', file))
-        await fetch(`/api/recipes/${recipe.id}/photos`, { method: 'POST', body: fd })
+        const photoError = await uploadRecipePhotos(recipe.id, newPhotoFiles.map(({ file }) => file))
+        if (photoError) console.error('Photo upload:', photoError)
       }
 
       // 3. Bulk replace ingredients

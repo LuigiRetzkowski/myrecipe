@@ -10,7 +10,7 @@ interface Comment {
   createdAt: string
   updatedAt: string
   userId: string
-  user: { id: string; displayName: string | null; email: string }
+  user: { id: string; displayName: string | null }
 }
 
 export default function CommentSection({
@@ -80,7 +80,7 @@ export default function CommentSection({
       ) : (
         <ul className="space-y-4 mb-5">
           {comments.map((c) => {
-            const author = c.user.displayName ?? c.user.email.split('@')[0]
+            const author = c.user.displayName ?? '—'
             const isMine = c.userId === currentUserId
             const edited = c.updatedAt !== c.createdAt
             const isEditing = editingId === c.id

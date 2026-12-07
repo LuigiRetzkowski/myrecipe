@@ -31,12 +31,12 @@ export default async function RecipeDetailPage({
       ingredients: { orderBy: { sortOrder: 'asc' } },
       recipeTags: { include: { tag: true } },
       photos: { orderBy: { sortOrder: 'asc' } },
-      user: { select: { id: true, displayName: true, email: true } },
+      user: { select: { id: true, displayName: true } },
       ratings: { where: { userId: user!.id }, select: { value: true } },
       savedBy: { where: { userId: user!.id }, select: { userId: true } },
       comments: {
         orderBy: { createdAt: 'asc' },
-        include: { user: { select: { id: true, displayName: true, email: true } } },
+        include: { user: { select: { id: true, displayName: true } } },
       },
     },
   })
@@ -62,9 +62,9 @@ export default async function RecipeDetailPage({
       )}
 
       {/* Header */}
-      <div className="flex items-start justify-between gap-4 mb-4">
-        <div className="flex-1">
-          <h1 className="font-display text-4xl font-semibold tracking-tight leading-tight" style={{ color: 'var(--text-primary)' }}>
+      <div className="flex flex-col-reverse sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4 mb-4">
+        <div className="flex-1 min-w-0">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight leading-tight break-words" style={{ color: 'var(--text-primary)' }}>
             {recipe.title}
           </h1>
           {recipe.description && (
@@ -80,7 +80,7 @@ export default async function RecipeDetailPage({
                     className="hover:underline"
                     style={{ color: 'var(--accent)' }}
                   >
-                    {recipe.user?.displayName ?? recipe.user?.email?.split('@')[0] ?? '—'}
+                    {recipe.user?.displayName ?? '—'}
                   </Link>
                 </>
               )}
@@ -215,7 +215,7 @@ export default async function RecipeDetailPage({
           createdAt: c.createdAt.toISOString(),
           updatedAt: c.updatedAt.toISOString(),
           userId: c.userId,
-          user: { id: c.user.id, displayName: c.user.displayName, email: c.user.email },
+          user: { id: c.user.id, displayName: c.user.displayName },
         }))}
       />
     </div>

@@ -8,7 +8,7 @@ export type RecipeSummary = Pick<
 > & {
   ingredients: Pick<Ingredient, 'caloriesPerServing' | 'proteinG' | 'carbsG' | 'fatG'>[]
   recipeTags: Array<{ tag: Pick<Tag, 'id' | 'name'> }>
-  user?: Pick<User, 'id' | 'displayName' | 'email'>
+  user?: Pick<User, 'id' | 'displayName'>
 }
 
 export interface ImportedRecipeDraft {
