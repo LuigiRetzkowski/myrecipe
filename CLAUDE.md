@@ -21,6 +21,16 @@ The developers use Windows PowerShell, where `npm` and `npx` must be written `np
 - Pull with rebase (`git pull --rebase`) before pushing. Never force-push `main`.
 - Keep commits small and focused, with a plain-English subject line.
 
+## Change log
+
+`CHANGELOG.md` is how each brother learns what the other one (and his AI) changed. Update it in the same commit as the change.
+
+- Add an entry for anything a user can see, anything that changes how we work or deploy, and anything the other developer must do (for example "run `npx prisma db push`").
+- Skip pure refactors, formatting, test-only changes and typo fixes.
+- Put the entry at the top, under a heading `## YYYY-MM-DD (Luigi)` or `(Pedro)`; reuse today's heading if it already exists.
+- One or two lines per entry: a bold name for the feature, then what it does or what was wrong, in plain words without code details.
+- Never rewrite or delete older entries.
+
 ## Commit authorship
 
 The human developer is the author of every commit, never the AI.
@@ -42,6 +52,7 @@ The human developer is the author of every commit, never the AI.
 
 ## Architecture rules
 
+- Local development uses the same Supabase database as the live site, and the free pooler allows only 15 connections in total. Stop a dev server you started when you are done, and never run test data or destructive scripts against it without asking.
 - All database access goes through Prisma on the server (`lib/prisma.ts`). The Supabase client is used only for login and photo storage.
 - Row Level Security is enabled on every table with no policies, so the public Supabase key can read nothing. Enable RLS on every new table as well.
 - Every API route under `app/api/` checks the logged-in user first and returns 401 otherwise. Only `app/api/mcp` authenticates differently, with a personal `mrk_` key of which only the hash is stored.
