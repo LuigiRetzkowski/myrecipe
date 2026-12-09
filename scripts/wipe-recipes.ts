@@ -3,7 +3,13 @@ import { PrismaClient } from '@prisma/client'
 const prisma = new PrismaClient()
 
 async function main() {
-  const email = 'user@example.com'
+  // Usage: npx tsx --env-file=.env scripts/wipe-recipes.ts <account email>
+  const email = process.argv[2]
+  if (!email) {
+    console.error('Pass the account email as the first argument.')
+    process.exitCode = 1
+    return
+  }
   const user = await prisma.user.findUnique({ where: { email } })
   if (!user) {
     console.log(`No user found for ${email}`)

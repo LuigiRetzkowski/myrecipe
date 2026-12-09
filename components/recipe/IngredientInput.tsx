@@ -9,7 +9,7 @@ interface IngredientRow {
   id: string          // local UUID for React key
   dbId?: string       // DB id — present for existing ingredients, absent for new ones
   rawInput: string
-  // Structured display data — populated from AI import or Edamam
+  // Structured display data — populated from AI import
   quantityLabel?: string  // e.g. "200 g" or "2 tbsp"
   nameLabel?: string      // clean food name
   unit?: string | null    // stored unit from DB, preserved on save
