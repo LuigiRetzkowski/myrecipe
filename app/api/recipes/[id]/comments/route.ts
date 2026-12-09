@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { prisma } from '@/lib/prisma'
+import { ensureUser } from '@/lib/ensureUser'
 import { z } from 'zod'
 
 // Hard cap so a single comment can't be a wall of text. Adjust if needed.
@@ -44,11 +45,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   // Ensure a User row exists (new Supabase auth users don't have one until
   // their first write).
-  await prisma.user.upsert({
-    where: { id: user.id },
-    create: { id: user.id, email: user.email! },
-    update: {},
-  })
+  await ensureUser(user)
 
   const comment = await prisma.comment.create({
     data: { recipeId, userId: user.id, body: parsed.data.body },

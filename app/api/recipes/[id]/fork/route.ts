@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { prisma } from '@/lib/prisma'
+import { ensureUser } from '@/lib/ensureUser'
 
 // POST /api/recipes/[id]/fork — clone a public recipe into a new Recipe owned
 // by the current user. Copies title/description/timing/tags/ingredients.
@@ -31,11 +32,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   }
 
   // Make sure the user row exists (matches the existing recipe-create flow).
-  await prisma.user.upsert({
-    where: { id: user.id },
-    create: { id: user.id, email: user.email! },
-    update: {},
-  })
+  await ensureUser(user)
 
   const fork = await prisma.recipe.create({
     data: {

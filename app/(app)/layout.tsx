@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
-import { prisma } from '@/lib/prisma'
+import { ensureUser } from '@/lib/ensureUser'
 import NavBar from '@/components/layout/NavBar'
 import { LanguageProvider } from '@/context/LanguageContext'
 import type { Lang } from '@/lib/i18n'
@@ -11,8 +11,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (!user) redirect('/sign-in')
 
-  const dbUser = await prisma.user.findUnique({ where: { id: user.id } })
-  const lang = (dbUser?.preferredLanguage ?? 'de') as Lang
+  // Creates the users row on the first visit, so a new account has its
+  // display name before it uploads or comments on anything.
+  const dbUser = await ensureUser(user)
+  const lang = (dbUser.preferredLanguage ?? 'de') as Lang
 
   return (
     <LanguageProvider initial={lang}>

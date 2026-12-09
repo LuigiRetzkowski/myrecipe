@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { prisma } from '@/lib/prisma'
+import { ensureUser } from '@/lib/ensureUser'
 import { z } from 'zod'
 
 // Body: { value: 1..5 } sets/updates the current user's rating;
@@ -49,11 +50,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   } else {
     // Ensure the user has a Prisma row before the FK reference. New auth
     // users don't get one until they first write something.
-    await prisma.user.upsert({
-      where: { id: user.id },
-      create: { id: user.id, email: user.email! },
-      update: {},
-    })
+    await ensureUser(user)
     await prisma.rating.upsert({
       where: { recipeId_userId: { recipeId, userId: user.id } },
       create: { recipeId, userId: user.id, value: parsed.data.value },

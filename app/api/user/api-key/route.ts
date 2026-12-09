@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { prisma } from '@/lib/prisma'
+import { ensureUser } from '@/lib/ensureUser'
 import { encryptSecret, isEncryptionConfigured } from '@/lib/apiKeyCrypto'
 
 // Lets each signed-in user save, check and remove their own Anthropic API
@@ -57,11 +58,7 @@ export async function PUT(req: NextRequest) {
   }
 
   // The users row is created lazily elsewhere; make sure it exists first.
-  await prisma.user.upsert({
-    where: { id: user.id },
-    create: { id: user.id, email: user.email! },
-    update: {},
-  })
+  await ensureUser(user)
 
   const data = { encryptedKey: encryptSecret(apiKey), keyHint: apiKey.slice(-4) }
   const row = await prisma.userApiKey.upsert({

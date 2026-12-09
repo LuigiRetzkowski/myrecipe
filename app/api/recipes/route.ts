@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { prisma } from '@/lib/prisma'
+import { ensureUser } from '@/lib/ensureUser'
 import { deleteAllRecipesForUser } from '@/lib/recipeDelete'
 import { z } from 'zod'
 
@@ -62,11 +63,7 @@ export async function POST(request: NextRequest) {
   const { tags, ...data } = parsed.data
 
   // Ensure the user row exists
-  await prisma.user.upsert({
-    where: { id: user.id },
-    create: { id: user.id, email: user.email! },
-    update: {},
-  })
+  await ensureUser(user)
 
   const recipe = await prisma.recipe.create({
     data: {

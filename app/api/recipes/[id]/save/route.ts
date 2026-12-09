@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { prisma } from '@/lib/prisma'
+import { ensureUser } from '@/lib/ensureUser'
 
 // POST /api/recipes/[id]/save — bookmark a recipe.
 // DELETE /api/recipes/[id]/save — unbookmark.
@@ -27,11 +28,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   // Ensure the user has a Prisma row before referencing it via FK. New users
   // created through Supabase Auth don't get a User row until they perform
   // their first write (recipe-create / settings-PATCH / etc).
-  await prisma.user.upsert({
-    where: { id: user.id },
-    create: { id: user.id, email: user.email! },
-    update: {},
-  })
+  await ensureUser(user)
 
   await prisma.savedRecipe.upsert({
     where: { userId_recipeId: { userId: user.id, recipeId } },
