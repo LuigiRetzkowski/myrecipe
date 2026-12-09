@@ -11,7 +11,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate && node scripts/setup-git-hooks.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.27.0",

@@ -42,3 +42,8 @@ next-env.d.ts
 
 # keep the example so collaborators know which variables to set
 !.env.local.example
+
+# personal AI assistant files (shared ones are CLAUDE.md and .claude/settings.json)
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md

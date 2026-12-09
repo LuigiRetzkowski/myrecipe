@@ -1,0 +1,29 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Commit author must be a human developer
+        run: |
+          author="$(git log -1 --format='%an <%ae>')"
+          echo "Author: $author"
+          if echo "$author" | grep -qiE 'anthropic\.com|^claude |openai\.com|copilot'; then
+            echo "::error::Commit is authored by an AI identity. See 'Commit authorship' in CLAUDE.md."
+            exit 1
+          fi
